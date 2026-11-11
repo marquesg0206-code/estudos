@@ -564,6 +564,11 @@ html.compact .top .spacer{flex:1}
 .smcomp{margin:10px 0}.smul{margin:4px 0 10px;padding-left:20px;font-size:13px}
 .smarea{margin-bottom:10px}.smsc b{font-family:'Outfit','Inter',sans-serif;font-size:26px}.smsc small{color:var(--muted);font-size:12px}
 .smwarn{margin-bottom:10px;font-size:13px}
+.rdnv{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--panel);color:var(--muted);margin-left:4px}
+.smdesc{font-size:11.5px;color:var(--muted);font-style:italic;margin-top:4px}
+.dlrow{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:12px;padding:6px 8px 6px 12px;margin-bottom:6px;font-size:13px}
+.dlrow>div{flex:1;min-width:0}.dlt{width:92px;flex:none;text-align:center;padding:7px 6px}
+.dlday{margin-bottom:10px}.dlday.today{box-shadow:inset 0 0 0 2px var(--accent)}
 .smscr{overflow-x:auto}
 .smtbl{border-collapse:separate;border-spacing:0 6px;min-width:560px}.smtbl td small{display:block;color:var(--muted);font-size:11px}.smtbl td b{font-family:'Outfit','Inter',sans-serif}
 .smtbl th{white-space:nowrap}.smrow{cursor:pointer}.smrow:hover td{outline:0;background:color-mix(in srgb,var(--accent) 18%,var(--panel))}
@@ -1070,7 +1075,7 @@ html.compact .top .spacer{flex:1}
   var MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var PAGES = [
     ['home', 'Início', 'home'], ['plan', 'Planejamento', 'kanban'], ['cycles', 'Ciclos de estudo', 'cycle'],
-    ['subjects', 'Matérias', 'book'], ['ind', 'Análise', 'pie'], ['timer', 'Foco e tempo', 'stopwatch'], ['qs', 'Questões', 'list'], ['sim', 'Simulados', 'exam'], ['cards', 'Flashcards', 'cards'], ['mat', 'Materiais', 'layers']
+    ['subjects', 'Matérias', 'book'], ['ind', 'Análise', 'pie'], ['timer', 'Foco e tempo', 'stopwatch'], ['qs', 'Questões', 'list'], ['sim', 'Simulados', 'exam'], ['red', 'Redações', 'edit'], ['cards', 'Flashcards', 'cards'], ['mat', 'Materiais', 'layers']
   ];
   var ICONS = {
     exam: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3h6v3H9zM8.5 14l2.2 2.2L15.5 11"/>',
@@ -1427,11 +1432,89 @@ html.compact .top .spacer{flex:1}
       '<h2>Registros</h2>' + (rows ? '<div style="overflow:auto"><table><tr><th>Data</th><th>Disciplina</th><th>Conteúdo</th><th>Tempo</th><th>Questões</th><th>Erros</th><th>Acertos</th><th></th></tr>' + rows + '</table></div>' : '<div class="empty">Nenhum registro ainda.</div>');
   }
 
+  /* ---------- "Por dia": estudo offline e correção do tempo de cada dia ---------- */
+  function parseDur(v) {
+    var s = String(v == null ? '' : v).toLowerCase().replace(/\s+/g, '').replace(',', '.'), m;
+    if (!s) return null;
+    if ((m = s.match(/^(\d+):(\d{1,2})h?$/))) return +m[2] > 59 ? null : +m[1] * 60 + +m[2];
+    if ((m = s.match(/^(\d+)h(\d{1,2})(?:min|m)?$/))) return +m[2] > 59 ? null : +m[1] * 60 + +m[2];
+    if ((m = s.match(/^(\d+(?:\.\d+)?)h(?:oras?)?$/))) return Math.round(parseFloat(m[1]) * 60);
+    if ((m = s.match(/^(\d+)(?:min|m|minutos?)$/))) return +m[1];
+    if (/^\d+$/.test(s)) return +s;
+    return null;
+  }
+  function dayMin(date, skipId) { return S.logs.reduce(function (a, l) { return a + (l.date === date && l.id !== skipId ? (l.min || 0) : 0); }, 0); }
+  function pageDia() {
+    var U = S.ui, t = today(), n = U.dlN || 10, d0 = U.dlDate || t, m = T(), msg = U.dlMsg || ''; U.dlMsg = '';
+    var mon = P.addDays(t, -dowOf(t)), hoje = agg(logsIn(t, t)), sem = agg(logsIn(mon, P.addDays(mon, 6))), w7 = agg(logsIn(P.addDays(t, -6), t));
+    var sbj = U.dlSubj && sj(U.dlSubj) ? U.dlSubj : 'LP';
+    var so = ALLS.map(function (s) { return '<option value="' + s.k + '"' + (sbj === s.k ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
+    var by = {}; S.logs.forEach(function (l) { (by[l.date] = by[l.date] || []).push(l); });
+    var days = []; for (var i = 0; i < n; i++) days.push(P.addDays(t, -i));
+    var tot = function (d) { return (by[d] || []).reduce(function (a, l) { return a + (l.min || 0); }, 0); };
+    var mx = Math.max.apply(0, days.map(tot).concat([60]));
+    var cards = days.map(function (d) {
+      var items = (by[d] || []).slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; }).map(function (l) {
+        return '<div class="dlrow"><div>' + stag(l.subj) + (l.topic ? ' <span class="muted" style="font-size:12px">' + esc(l.topic) + '</span>' : '') + (l.auto ? ' <span title="Registrado pelo cronômetro">⏱</span>' : '') + '</div>' +
+          '<input class="inp dlt" data-dl="time" data-id="' + l.id + '" value="' + fmt(l.min) + '" aria-label="Tempo estudado" autocomplete="off">' +
+          '<button class="ib" data-a="editLog" data-id="' + l.id + '" title="Editar disciplina, conteúdo e questões">' + ico('edit') + '</button><button class="ib" data-a="delLog" data-id="' + l.id + '" title="Excluir">' + ico('trash') + '</button></div>';
+      }).join('');
+      var mins = tot(d);
+      return '<div class="panel w dlday' + (d === t ? ' today' : '') + '"><div class="row" style="justify-content:space-between"><b class="disp">' + DOWS[dowOf(d)] + ', ' + dmy(d).slice(0, 5) + (d === t ? ' · hoje' : '') + '</b><b>' + fmt(mins) + '</b></div>' +
+        '<div class="bar" style="margin:6px 0 8px"><i style="width:' + Math.round(mins / mx * 100) + '%"></i></div>' + (items || '<div class="muted" style="font-size:12px;margin-bottom:6px">Sem registro neste dia.</div>') +
+        (d === t && m.running ? '<div class="muted" style="font-size:12px;margin-bottom:6px">O cronômetro está rodando: a sessão atual entra aqui quando você pausar ou encerrar.</div>' : '') +
+        '<div class="row" style="margin-top:4px"><button class="btn sm ghost" data-dl="addday" data-d="' + d + '">+ Adicionar tempo</button></div></div>';
+    }).join('');
+    return '<h1>Por dia</h1><div class="tiles" style="margin-top:0"><div class="tile t-blue"><div class="l">Hoje</div><div class="v">' + fmt(hoje.min) + '</div></div><div class="tile t-pink"><div class="l">Esta semana</div><div class="v">' + fmt(sem.min) + '</div></div>' +
+      '<div class="tile t-mint"><div class="l">Média (7 dias)</div><div class="v">' + fmt(w7.min / 7) + '</div><span class="s">por dia</span></div></div>' +
+      '<div class="panel w" id="dl-form"><h3 style="margin:0 0 6px">Registrar estudo offline</h3><p class="muted" style="font-size:12.5px;margin:0 0 12px">Estudou sem o cronômetro ou esqueceu de ligar? Lance aqui o tempo de qualquer dia.</p><div class="fgrid">' +
+      '<div><label class="f">Data</label><input class="inp" type="date" id="dl-date" max="' + t + '" value="' + d0 + '"><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm ghost" data-dl="setday" data-d="' + t + '">Hoje</button><button class="btn sm ghost" data-dl="setday" data-d="' + P.addDays(t, -1) + '">Ontem</button></div></div>' +
+      '<div style="grid-column:span 2"><label class="f">Disciplina</label><select class="inp" id="dl-subj" data-c="lsubj">' + so + '</select></div>' +
+      '<div><label class="f">Tempo estudado</label><input class="inp" id="dl-time" placeholder="2h30, 1:15 ou 45min" autocomplete="off"><div class="muted" id="dl-prev" style="font-size:11.5px;margin-top:4px;min-height:14px"></div></div>' +
+      '<div style="grid-column:span 2"><label class="f">Conteúdo (opcional)</label><input class="inp" id="dl-topic" list="tl" placeholder="Ex.: Pontuação"><datalist id="tl">' + topicOptions(sbj) + '</datalist></div></div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn" data-dl="add">Adicionar</button><span class="err" id="dl-err" style="margin:0">' + (msg ? '' : '') + '</span>' + (msg ? '<span class="ok" style="font-size:13px">' + esc(msg) + '</span>' : '') + '</div></div>' +
+      '<h2>Dias</h2><p class="muted" style="font-size:12px;margin:-4px 0 10px">Toque no tempo de um registro para corrigir (ex.: se o cronômetro ficou ligado). Formatos aceitos: 2h30, 1:15, 1,5h, 45min. Um número sozinho vale como minutos.</p>' + cards +
+      '<div class="row" style="justify-content:center"><button class="btn ghost" data-dl="more">Mostrar mais 10 dias</button></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-dl]'); if (!b || b.tagName === 'INPUT') return;
+    var a = b.dataset.dl, U = S.ui;
+    if (a === 'setday') { var di = $('#dl-date'); if (di) di.value = b.dataset.d; return; }
+    if (a === 'addday') { U.dlDate = b.dataset.d; render(); var f = $('#dl-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { var ti = $('#dl-time'); if (ti) ti.focus(); }, 250); return; }
+    if (a === 'more') { U.dlN = (U.dlN || 10) + 10; save(); render(); return; }
+    if (a === 'add') {
+      var err = $('#dl-err'), date = $('#dl-date').value, min = parseDur($('#dl-time').value), t0 = today();
+      if (!date) { err.textContent = 'Escolha a data.'; return; }
+      if (date > t0) { err.textContent = 'Não dá para registrar estudo em data futura.'; return; }
+      if (min == null || min <= 0) { err.textContent = 'Informe o tempo, por exemplo 2h30, 1:15 ou 45min.'; return; }
+      if (min > 1440 || dayMin(date) + min > 1440) { err.textContent = 'Esse dia passaria de 24 horas.'; return; }
+      var sb = $('#dl-subj').value;
+      S.logs.push({ id: uid('l'), date: date, subj: sb, topic: $('#dl-topic').value.trim(), min: min, q: 0, err: 0 });
+      U.dlSubj = sb; U.dlDate = date; U.dlMsg = 'Adicionado ' + fmt(min) + ' em ' + dmy(date).slice(0, 5) + '.';
+      save(); render();
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t.dataset || t.dataset.dl !== 'time') return;
+    var l = S.logs.filter(function (x) { return x.id === t.dataset.id; })[0]; if (!l) return;
+    var min = parseDur(t.value), bad = function (h, p) { openModal('<h3>' + h + '</h3><p>' + p + '</p><div class="mact"><button class="btn" data-a="closeModal">Ok</button></div>'); render(); };
+    if (min == null || min <= 0) { bad('Tempo inválido', 'Use um formato como 2h30, 1:15 ou 45min. Para apagar o registro, use a lixeira.'); return; }
+    if (min > 1440 || dayMin(l.date, l.id) + min > 1440) { bad('Passou de 24 horas', 'A soma dos registros desse dia não pode passar de 24 horas.'); return; }
+    l.min = min; save(); render();
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (t.id !== 'dl-time') return;
+    var m = parseDur(t.value), pv = $('#dl-prev'); if (pv) pv.textContent = !t.value.trim() ? '' : (m == null ? 'Formato não reconhecido' : '= ' + fmt(m));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'dl-time') { var bt = document.querySelector('[data-dl="add"]'); if (bt) bt.click(); }
+  });
+
   /* ---------- render ---------- */
-  var FN = { home: pageHome, plan: pagePlan, cycles: pageCycles, subjects: pageSubjects, stats: pageStats, time: pageTime, timer: pageFocus, qs: pageQs, sim: pageSim, ind: pagePerf, mat: pageMat, cards: pageCards };
+  var FN = { home: pageHome, plan: pagePlan, cycles: pageCycles, subjects: pageSubjects, stats: pageStats, time: pageTime, timer: pageFocus, qs: pageQs, sim: pageSim, red: pageRed, ind: pagePerf, mat: pageMat, cards: pageCards };
   function render() {
     var keep = [].map.call(document.querySelectorAll('#page [data-keep]'), function (e) { return e.scrollLeft; });
-    var short = { home: 'Início', plan: 'Plano', cycles: 'Ciclos', subjects: 'Matérias', stats: 'Números', time: 'Tempo', timer: 'Foco', qs: 'Questões', cards: 'Cards', ind: 'Análise', mat: 'Materiais', sim: 'Simulados' };
+    var short = { home: 'Início', plan: 'Plano', cycles: 'Ciclos', subjects: 'Matérias', stats: 'Números', time: 'Tempo', timer: 'Foco', qs: 'Questões', cards: 'Cards', ind: 'Análise', mat: 'Materiais', sim: 'Simulados', red: 'Redação' };
     $('#nav').innerHTML = '<div class="grp">Geral</div>' + PAGES.map(function (p) { return '<a class="' + (S.ui.page === p[0] ? 'on' : '') + '" data-a="nav" data-p="' + p[0] + '">' + ico(p[2]) + (COMPACT ? short[p[0]] : p[1]) + '</a>'; }).join('');
     var hs = document.querySelector('#page .hmscroll'), hsl = hs ? hs.scrollLeft : null;
     $('#page').innerHTML = FN[S.ui.page](); updateBadge(); fcPost(hsl); animPage();
@@ -1694,14 +1777,14 @@ html.compact .top .spacer{flex:1}
     var box = m.active
       ? '<div class="panel w zcard"><img class="zicon" id="z-ico" data-k="" alt="Ícone de progresso do estudo"><div class="cdl">' + (m.running ? 'Focando' : 'Pausado') + ' · ' + esc(sj(m.subj).short) + '</div><div class="zbig" id="z-psess">00:00:00</div>' +
         (m.topic ? '<div class="muted" style="margin-bottom:10px">' + esc(m.topic) + '</div>' : '') +
-        '<div class="row" style="justify-content:center"><button class="btn" data-t="open">Abrir tela de foco</button><button class="btn ghost" data-t="' + (m.running ? 'pause' : 'resume') + '">' + (m.running ? 'Pausar' : 'Retomar') + '</button><button class="btn ghost" data-t="stop">Encerrar</button></div></div>'
+        '<div class="row" style="justify-content:center"><button class="btn" data-t="open">Abrir tela de foco</button><button class="btn ghost" data-t="' + (m.running ? 'pause' : 'resume') + '">' + (m.running ? 'Pausar' : 'Retomar') + '</button><button class="btn ghost" data-t="stop">Encerrar</button>' + (m.running ? '<button class="btn ghost" data-t="stopat">Encerrar em outro horário</button>' : '') + '</div></div>'
       : '<div class="panel w"><h3 style="margin:0 0 12px">Iniciar sessão de estudo</h3><div class="fgrid"><div style="grid-column:span 2"><label class="f">Disciplina</label><select class="inp" id="z-subjsel" data-c="lsubj">' + so + '</select></div>' +
         '<div style="grid-column:span 2"><label class="f">Conteúdo (opcional)</label><input class="inp" id="z-topic" list="tl" value="' + esc(m.topic) + '" placeholder="Ex.: Pontuação"><datalist id="tl">' + topicOptions(m.subj) + '</datalist></div></div>' +
         '<div class="row" style="margin-top:12px"><button class="btn" data-t="start">▶ Iniciar estudo</button></div></div>';
     return '<h1>Cronômetro</h1><div class="tiles" style="margin-top:0"><div class="tile t-blue"><div class="l">Hoje</div><div class="v" id="z-ptoday">' + hms(todaySec()) + '</div></div>' +
       '<div class="tile t-pink"><div class="l">Esta semana</div><div class="v">' + fmt(sem.min) + '</div></div><div class="tile t-mint"><div class="l">Total</div><div class="v">' + fmt(tot.min) + '</div></div></div>' +
       box + '<h2>Hoje por disciplina</h2><div class="panel w">' + rows + '</div>' +
-      '<p class="muted" style="font-size:12px;margin-top:10px">Ao pausar ou encerrar, o tempo é salvo sozinho na aba “Registros”, separado por dia e disciplina. Se passar da meia-noite, é dividido entre os dois dias.</p>';
+      '<p class="muted" style="font-size:12px;margin-top:10px">Ao pausar ou encerrar, o tempo é salvo sozinho, separado por dia e disciplina. Se passar da meia-noite, é dividido entre os dois dias. Para lançar horas offline ou corrigir um dia, use a aba “Por dia”.</p>';
   }
 
   function renderFocus() {
@@ -1713,7 +1796,7 @@ html.compact .top .spacer{flex:1}
     el.innerHTML = '<button class="btn sm ghost fmin" data-t="min">Minimizar</button><div class="fl">Hoje</div><div class="clock">' + fl + '</div>' +
       '<div class="fcols"><div><div class="fk">' + esc(sj(m.subj).short) + '</div><div class="fv" id="z-fsubj">00:00:00</div></div><div><div class="fk' + (m.running ? ' on' : '') + '">' + (m.running ? 'Focando' : 'Pausado') + '</div><div class="fv" id="z-fsess">00:00:00</div></div></div>' +
       (m.topic ? '<div class="ftopic">' + esc(m.topic) + '</div>' : '') + '<div class="fgrow"></div><img class="ficon" id="z-fico" data-k="" alt="Ícone de progresso do estudo"><div class="fgrow"></div>' +
-      '<div class="fact"><button class="btn" data-t="' + (m.running ? 'pause' : 'resume') + '">' + (m.running ? 'Pausar' : 'Retomar') + '</button><button class="btn ghost" data-t="stop">Encerrar</button></div>';
+      '<div class="fact"><button class="btn" data-t="' + (m.running ? 'pause' : 'resume') + '">' + (m.running ? 'Pausar' : 'Retomar') + '</button><button class="btn ghost" data-t="stop">Encerrar</button>' + (m.running ? '<button class="btn ghost" data-t="stopat">Parei antes</button>' : '') + '</div>';
     timerUI(true);
   }
 
@@ -1763,10 +1846,27 @@ html.compact .top .spacer{flex:1}
     else if (k === 'min') m.open = false;
     else if (k === 'gapall') closeModal();
     else if (k === 'gapcut') { pause(m.seen); unlock(); closeModal(); }
-    else if (k === 'stop') {
-      pause(); var s = m.sess / 1000, nm = sj(m.subj).name; m.active = false; m.open = false; m.sess = 0; unlock();
+    else if (k === 'stopat') {
+      if (!m.running) return;
+      var ldt = function (ms) { return dayStr(ms) + 'T' + pad(new Date(ms).getHours()) + ':' + pad(new Date(ms).getMinutes()); };
+      openModal('<h3>Encerrar em outro horário</h3><p>Esqueceu o cronômetro ligado? Informe quando você realmente parou de estudar. O tempo depois disso não será contado.</p>' +
+        '<p class="muted" style="font-size:12.5px">Este trecho começou em <b>' + dmy(dayStr(m.start)) + ' às ' + pad(new Date(m.start).getHours()) + ':' + pad(new Date(m.start).getMinutes()) + '</b>.</p>' +
+        '<input class="inp" type="datetime-local" id="z-endat" min="' + ldt(m.start) + '" max="' + ldt(n) + '" value="' + ldt(n) + '"><div class="err" id="f-err"></div>' +
+        '<div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn" data-t="stopatok">Encerrar e salvar</button></div>');
+      return;
+    }
+    else if (k === 'stop' || k === 'stopatok') {
+      var endAt = null;
+      if (k === 'stopatok') {
+        if (!m.running) { closeModal(); return; }
+        var ev = ($('#z-endat') || {}).value, ts = ev ? new Date(ev).getTime() : NaN;
+        if (isNaN(ts)) { $('#f-err').textContent = 'Informe a data e o horário.'; return; }
+        if (ts < m.start - 60000) { $('#f-err').textContent = 'Esse horário é anterior ao início deste trecho.'; return; }
+        endAt = Math.min(Math.max(ts, m.start), n);
+      }
+      pause(endAt); var s = m.sess / 1000, nm = sj(m.subj).name; m.active = false; m.open = false; m.sess = 0; unlock();
       save(); render(); renderFocus();
-      openModal('<h3>Sessão salva ✓</h3><p><b>' + hms(s) + '</b> de ' + esc(nm) + ' foram registrados em hoje. Para anotar questões e erros, edite o registro na aba “Registros”.</p><div class="mact"><button class="btn" data-a="closeModal">Ok</button></div>');
+      openModal('<h3>Sessão salva ✓</h3><p><b>' + hms(s) + '</b> de ' + esc(nm) + ' foram registrados. Para anotar questões e erros, edite o registro na aba “Registros”.</p><div class="mact"><button class="btn" data-a="closeModal">Ok</button></div>');
       return;
     } else return;
     save(); render(); renderFocus();
@@ -2858,12 +2958,12 @@ html.compact .top .spacer{flex:1}
     });
   }
   function pagePerf() {
-    var T = TABS(); if (T.ind !== 'stats' && T.ind !== 'sim') T.ind = 'painel';
-    return '<h1>Análise</h1>' + segHTML('ind', [['painel', 'Visão geral'], ['stats', 'Números'], ['sim', 'Simulados']]) + (T.ind === 'sim' ? pageSimAnalysis() : stripH1(T.ind === 'stats' ? pageStats() : pageInd()));
+    var T = TABS(); if (T.ind !== 'stats' && T.ind !== 'sim' && T.ind !== 'red') T.ind = 'painel';
+    return '<h1>Análise</h1>' + segHTML('ind', [['painel', 'Visão geral'], ['stats', 'Números'], ['sim', 'Simulados'], ['red', 'Redações']]) + (T.ind === 'sim' ? pageSimAnalysis() : (T.ind === 'red' ? pageRedAnalysis() : stripH1(T.ind === 'stats' ? pageStats() : pageInd())));
   }
   function pageFocus() {
-    var T = TABS(); if (S.ui.editLog) T.timer = 'reg'; if (T.timer !== 'reg') T.timer = 'cron';
-    return '<h1>Foco e tempo</h1>' + segHTML('timer', [['cron', 'Cronômetro'], ['reg', 'Registros']]) + stripH1(T.timer === 'reg' ? pageTime() : pageTimer());
+    var T = TABS(); if (S.ui.editLog) T.timer = 'reg'; if (T.timer !== 'reg' && T.timer !== 'dia') T.timer = 'cron';
+    return '<h1>Foco e tempo</h1>' + segHTML('timer', [['cron', 'Cronômetro'], ['dia', 'Por dia'], ['reg', 'Registros']]) + stripH1(T.timer === 'reg' ? pageTime() : (T.timer === 'dia' ? pageDia() : pageTimer()));
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-pt]'); if (!b) return;
@@ -3013,7 +3113,7 @@ html.compact .top .spacer{flex:1}
   /* ---------- animações (estilo macOS) ---------- */
   function animPage() {
     var pg = $('#page'), T = TABS(), p = S.ui.page;
-    var key = p + '|' + (p === 'ind' ? T.ind : (p === 'timer' ? T.timer : (p === 'cards' ? fcUI().view : (p === 'sim' ? String(S.ui.simView || '') + '|' + (S.ui.simView && TABS().simA === 'RED' ? 'r' : '') : ''))));
+    var key = p + '|' + (p === 'ind' ? T.ind : (p === 'timer' ? T.timer : (p === 'cards' ? fcUI().view : (p === 'sim' ? String(S.ui.simView || '') + '|' + (S.ui.simView && TABS().simA === 'RED' ? 'r' : '') : (p === 'red' ? String(S.ui.redView || '') : '')))));
     if (key !== LASTKEY) {
       var order = PAGES.map(function (x) { return x[0]; }), a = order.indexOf(LASTKEY ? LASTKEY.split('|')[0] : ''), b = order.indexOf(p);
       pg.style.setProperty('--dx', (a < 0 || a === b ? 0 : (b > a ? 28 : -28)) + 'px');
@@ -3199,13 +3299,65 @@ html.compact .top .spacer{flex:1}
   }
 
   /* ---------- redação: pedido, leitura da resposta, API ---------- */
+  /* Critérios oficiais: "A Redação do Enem 2026 · Cartilha do Participante" (Inep). Cada competência vale 0, 40, 80, 120, 160 ou 200. */
   var COMPS = [
-    'Domínio da modalidade escrita formal da língua portuguesa',
-    'Compreender a proposta de redação e aplicar conceitos de várias áreas do conhecimento para desenvolver o tema, dentro dos limites estruturais do texto dissertativo-argumentativo',
+    'Demonstrar domínio da modalidade escrita formal da língua portuguesa',
+    'Compreender a proposta de redação e aplicar conceitos das várias áreas de conhecimento para desenvolver o tema dentro dos limites estruturais do texto dissertativo-argumentativo em prosa',
     'Selecionar, relacionar, organizar e interpretar informações, fatos, opiniões e argumentos em defesa de um ponto de vista',
     'Demonstrar conhecimento dos mecanismos linguísticos necessários para a construção da argumentação',
     'Elaborar proposta de intervenção para o problema abordado, respeitando os direitos humanos'
   ];
+  var SHORTC = ['C1 Norma culta', 'C2 Tema e gênero', 'C3 Argumentação', 'C4 Coesão', 'C5 Intervenção'];
+  /* descritores de cada nível, na ordem 0, 40, 80, 120, 160, 200 */
+  var NIVEIS = [
+    ['Demonstra desconhecimento da modalidade escrita formal da língua portuguesa.',
+      'Demonstra domínio precário da modalidade escrita formal da língua portuguesa, de forma sistemática, com diversificados e frequentes desvios gramaticais, de escolha de registro e de convenções da escrita.',
+      'Demonstra domínio insuficiente da modalidade escrita formal da língua portuguesa, com muitos desvios gramaticais, de escolha de registro e de convenções da escrita.',
+      'Demonstra domínio mediano da modalidade escrita formal da língua portuguesa e de escolha de registro, com alguns desvios gramaticais e de convenções da escrita.',
+      'Demonstra bom domínio da modalidade escrita formal da língua portuguesa e de escolha de registro, com poucos desvios gramaticais e de convenções da escrita.',
+      'Demonstra excelente domínio da modalidade escrita formal da língua portuguesa e de escolha de registro. Desvios gramaticais ou de convenções da escrita serão aceitos somente como excepcionalidade e quando não caracterizarem reincidência.'],
+    ['Fuga ao tema ou não atendimento à estrutura dissertativo-argumentativa (a redação é anulada).',
+      'Apresenta o assunto, tangenciando o tema, ou demonstra domínio precário do texto dissertativo-argumentativo, com traços constantes de outros tipos textuais.',
+      'Desenvolve o tema recorrendo à cópia de trechos dos textos motivadores ou apresenta domínio insuficiente do texto dissertativo-argumentativo, não atendendo à estrutura com proposição, argumentação e conclusão.',
+      'Desenvolve o tema por meio de argumentação previsível e apresenta domínio mediano do texto dissertativo-argumentativo, com proposição, argumentação e conclusão.',
+      'Desenvolve o tema por meio de argumentação consistente e apresenta bom domínio do texto dissertativo-argumentativo, com proposição, argumentação e conclusão.',
+      'Desenvolve o tema por meio de argumentação consistente, a partir de um repertório sociocultural produtivo, e apresenta excelente domínio do texto dissertativo-argumentativo.'],
+    ['Apresenta informações, fatos e opiniões não relacionados ao tema e sem defesa de um ponto de vista.',
+      'Apresenta informações, fatos e opiniões pouco relacionados ao tema ou incoerentes e sem defesa de um ponto de vista.',
+      'Apresenta informações, fatos e opiniões relacionados ao tema, mas desorganizados ou contraditórios e limitados aos argumentos dos textos motivadores, em defesa de um ponto de vista.',
+      'Apresenta informações, fatos e opiniões relacionados ao tema, limitados aos argumentos dos textos motivadores e pouco organizados, em defesa de um ponto de vista.',
+      'Apresenta informações, fatos e opiniões relacionados ao tema, de forma organizada, com indícios de autoria, em defesa de um ponto de vista.',
+      'Apresenta informações, fatos e opiniões relacionados ao tema proposto, de forma consistente e organizada, configurando autoria, em defesa de um ponto de vista.'],
+    ['Não articula as informações.',
+      'Articula as partes do texto de forma precária.',
+      'Articula as partes do texto, de forma insuficiente, com muitas inadequações, e apresenta repertório limitado de recursos coesivos.',
+      'Articula as partes do texto, de forma mediana, com inadequações, e apresenta repertório pouco diversificado de recursos coesivos.',
+      'Articula as partes do texto, com poucas inadequações, e apresenta repertório diversificado de recursos coesivos.',
+      'Articula bem as partes do texto e apresenta repertório diversificado de recursos coesivos.'],
+    ['Não apresenta proposta de intervenção ou apresenta proposta não relacionada ao tema ou ao assunto.',
+      'Apresenta proposta de intervenção vaga, precária ou relacionada apenas ao assunto.',
+      'Elabora, de forma insuficiente, proposta de intervenção relacionada ao tema, ou não articulada com a discussão desenvolvida no texto.',
+      'Elabora, de forma mediana, proposta de intervenção relacionada ao tema e articulada à discussão desenvolvida no texto.',
+      'Elabora bem proposta de intervenção relacionada ao tema e articulada à discussão desenvolvida no texto.',
+      'Elabora muito bem proposta de intervenção, detalhada, relacionada ao tema e articulada à discussão desenvolvida no texto.']
+  ];
+  /* o que o avaliador observa em cada competência (resumo da cartilha) */
+  var FOCO = [
+    'Observe a estrutura sintática (períodos truncados, justaposição de orações por vírgula, ausência ou excesso de termos; para o nível 200 espera-se períodos complexos, com orações subordinadas e intercaladas) e os desvios de convenções da escrita (acentuação, ortografia, hífen, maiúsculas e minúsculas, translineação), gramaticais (regência, concordância, tempos e modos verbais, pontuação, paralelismos, pronomes, crase), de escolha de registro (informalidade, marcas de oralidade) e de escolha vocabular. O nível depende da frequência dos desvios e de quanto eles prejudicam a compreensão.',
+    'Observe se há ponto de vista claro e texto dissertativo-argumentativo em prosa, com proposição, argumentação e conclusão; se o tema é abordado em todo o seu recorte (abordagem parcial do assunto mais amplo é tangenciamento); se há repertório sociocultural produtivo, isto é, informação, fato, citação ou experiência relacionados ao tema e usados como argumento (não apenas citados); e se há cópia de trechos dos textos motivadores. Muitas características de outro tipo textual (narração, descrição) rebaixam a nota; predominância de outro tipo textual anula a redação.',
+    'Observe o projeto de texto (planejamento perceptível), a seleção de argumentos pertinentes ao ponto de vista, a relação de sentido entre as partes, a progressão sem repetições nem saltos temáticos, o desenvolvimento dos argumentos sem lacunas de sentido (por exemplos, definições, comparações, dados) e a autoria, isto é, ir além dos argumentos dos textos motivadores. Informações soltas, contraditórias ou irrelevantes rebaixam a nota.',
+    'Observe a articulação entre frases, períodos e parágrafos com operadores argumentativos (adição, oposição, causa, consequência, conclusão), a referenciação (pronomes, advérbios, sinônimos, hiperônimos, expressões resumitivas), a paragrafação e a variedade dos recursos coesivos. Penalize conectivo que não estabelece a relação lógica pretendida, repetição de palavras sem recorrer aos recursos da língua e ausência de paragrafação. Não premie quantidade de conectivos nem uso artificial: vale a relação lógica adequada.',
+    'Observe se há proposta de intervenção explícita (propor é diferente de constatar: "faltam investimentos em x" não é proposta, nem "se x for feito, y poderá ocorrer"), relacionada ao tema e articulada à discussão do texto. Uma proposta muito bem elaborada tem ação, agente social competente, meio ou modo de execução, efeito ou finalidade e algum detalhamento. Proposta vaga, genérica ou incompatível com a discussão rebaixa a nota. Proposta que desrespeite os direitos humanos (tortura, mutilação, execução sumária, "justiça com as próprias mãos", incitação à violência, discurso de ódio) recebe 0 na C5.'
+  ];
+  /* dicas de estudo por competência (a partir das recomendações da cartilha) */
+  var DICAS = [
+    'Releia procurando períodos truncados (ponto no meio de uma oração) e vírgula no lugar de ponto. Revise acentuação, concordância, regência, crase e pontuação, e troque marcas de oralidade por registro formal.',
+    'Defenda um ponto de vista claro já na introdução e feche com conclusão. Aborde todos os elementos da frase temática, para não tangenciar, e use repertório sociocultural pertinente (fato, citação, obra) ligado ao argumento.',
+    'Planeje antes de escrever: ponto de vista, argumentos e a ordem deles. Desenvolva cada argumento até não deixar lacunas de sentido e vá além dos textos motivadores.',
+    'Ligue parágrafos e períodos com operadores que expressem a relação certa (causa, oposição, conclusão) e retome termos com pronomes, sinônimos e expressões resumitivas, sem repetir palavras nem empilhar conectivos.',
+    'Escreva uma proposta explícita (não só constatação) com ação, agente, meio ou modo, finalidade e um detalhamento, ligada ao problema discutido e respeitando os direitos humanos.'
+  ];
+  function nivName(n) { return { 200: 'Excelente', 160: 'Bom', 120: 'Mediano', 80: 'Insuficiente', 40: 'Precário', 0: 'Nulo' }[n] || ''; }
   var TEMAS = {
     2025: 'Perspectivas acerca do envelhecimento na sociedade brasileira',
     2024: 'Desafios para a valorização da herança africana no Brasil',
@@ -3226,31 +3378,55 @@ html.compact .top .spacer{flex:1}
     2009: 'O indivíduo frente à ética nacional'
   };
   function redPrompt(rec) {
-    var r = rec.red || {};
-    return 'Você é um corretor experiente da redação do ENEM. Corrija o texto abaixo com a matriz oficial de 5 competências. Cada competência vale 0, 40, 80, 120, 160 ou 200 pontos (total de 0 a 1000). ' +
-      'Dê nota zero na redação inteira se houver fuga total ao tema, texto que não seja dissertativo-argumentativo, cópia dos textos motivadores ou menos de 7 linhas. Seja rigoroso e justo como a banca, e justifique cada nota citando trechos do texto.\n\n' +
-      COMPS.map(function (c, i) { return 'Competência ' + (i + 1) + ': ' + c; }).join('\n') + '\n\n' +
-      'Responda SOMENTE com um JSON válido, sem texto antes ou depois, neste formato:\n' +
-      '{"competencias":[{"competencia":1,"nota":160,"justificativa":"..."},{"competencia":2,"nota":120,"justificativa":"..."},{"competencia":3,"nota":120,"justificativa":"..."},{"competencia":4,"nota":160,"justificativa":"..."},{"competencia":5,"nota":120,"justificativa":"..."}],' +
-      '"nota_total":680,"pontos_fortes":["..."],"melhorias":["..."],"comentario_geral":"..."}\n\n' +
-      'TEMA: ' + (r.theme || '(não informado)') + '\n\nTEXTO DO PARTICIPANTE:\n' + (r.text || '');
+    var r = rec.red || {}, n = redLines(r.text);
+    return 'Você é avaliador(a) da redação do Enem, formado(a) em Letras, e vai corrigir o texto abaixo como a banca do Inep, seguindo a "A Redação do Enem 2026 · Cartilha do Participante". ' +
+      'Cada competência recebe 0, 40, 80, 120, 160 ou 200 pontos (nota total de 0 a 1000). Para cada uma, escolha o nível cujo descritor melhor corresponde ao texto, sem inflar a nota nem rebaixá-la sem motivo, e justifique em 2 a 4 frases, citando trechos do texto e dizendo por que o texto está nesse nível e não no vizinho. A nota final real é a média de dois avaliadores; aqui você entrega uma estimativa.\n\n' +
+      'ANULAÇÃO (nota 0 em todas as competências, "anulada": true) somente se houver: fuga total ao tema; texto que não é dissertativo-argumentativo (predominância de outro tipo textual, como narração ou poema); texto em branco ou de até 7 linhas (linhas copiadas dos textos motivadores não contam); impropérios, desenhos ou outra forma proposital de anulação; parte deliberadamente desconectada do tema (reflexão sobre a prova ou a própria escrita, bilhete à banca, mensagem política, de protesto ou religiosa e trechos de música, hino ou poema desarticulados da argumentação); identificação do autor no texto (nome, assinatura, rubrica); texto predominantemente em língua estrangeira; texto ilegível. O título é opcional e não é avaliado em nenhuma competência.\n\n' +
+      'TANGENCIAMENTO: se o texto aborda só o assunto mais amplo e não o recorte do tema, marque "tangenciamento": true. Nesse caso a C2 fica em no máximo 40 e as competências C3 e C5 também ficam em no máximo 40.\n' +
+      'DIREITOS HUMANOS: se a proposta de intervenção os desrespeitar, marque "desrespeito_direitos_humanos": true e dê 0 na C5.\n\n' +
+      COMPS.map(function (c, i) {
+        return 'COMPETÊNCIA ' + (i + 1) + ': ' + c + '.\nO que observar: ' + FOCO[i] + '\nNíveis:\n' +
+          [5, 4, 3, 2, 1, 0].map(function (k) { return (k * 40) + ' pontos: ' + NIVEIS[i][k]; }).join('\n');
+      }).join('\n\n') + '\n\n' +
+      'Responda SOMENTE com um JSON válido, sem texto antes ou depois, neste formato (em "proposta_intervencao" escreva "ausente" no elemento que faltar; se a redação for anulada, todas as notas são 0 e "motivo_anulacao" explica o motivo):\n' +
+      '{"anulada":false,"motivo_anulacao":"","tangenciamento":false,"desrespeito_direitos_humanos":false,' +
+      '"competencias":[{"competencia":1,"nota":160,"justificativa":"..."},{"competencia":2,"nota":120,"justificativa":"..."},{"competencia":3,"nota":120,"justificativa":"..."},{"competencia":4,"nota":160,"justificativa":"..."},{"competencia":5,"nota":120,"justificativa":"..."}],' +
+      '"nota_total":680,"proposta_intervencao":{"agente":"...","acao":"...","meio":"...","finalidade":"...","detalhamento":"..."},' +
+      '"repertorio":["repertório sociocultural identificado e se foi produtivo"],"desvios":["trecho com o desvio → correção (tipo do desvio)"],' +
+      '"pontos_fortes":["..."],"melhorias":["ações concretas para subir de nível, por competência"],"comentario_geral":"..."}\n\n' +
+      'TEMA: ' + (r.theme || '(não informado)') + '\n\n' +
+      (String(r.motiv || '').trim() ? 'PROPOSTA E TEXTOS MOTIVADORES (use para verificar tangenciamento ao tema e cópia de trechos):\n' + r.motiv + '\n\n' : '') +
+      'TEXTO DO PARTICIPANTE (cerca de ' + n + ' linhas manuscritas, estimativa pelo número de caracteres):\n' + (r.text || '');
   }
   function redParse(txt) {
     var a = String(txt).indexOf('{'), b = String(txt).lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('não encontrei o JSON na resposta');
     var j = JSON.parse(String(txt).slice(a, b + 1)), cs = j.competencias || j.competencies;
     if (!Array.isArray(cs) || cs.length !== 5) throw new Error('o JSON precisa ter as 5 competências');
-    var comp = [], just = [];
+    var comp = [], just = [], yes = function (v) { return v === true || /^(true|sim)$/i.test(String(v)); };
     cs.forEach(function (c) { var n = Math.round(Number(c.nota) / 40) * 40; if (!isFinite(n)) throw new Error('nota inválida'); comp.push(Math.min(200, Math.max(0, n))); just.push(String(c.justificativa || '')); });
-    return { comp: comp, just: just, fortes: [].concat(j.pontos_fortes || []), melhorias: [].concat(j.melhorias || []), geral: String(j.comentario_geral || '') };
+    var anul = yes(j.anulada), tang = yes(j.tangenciamento), dh = yes(j.desrespeito_direitos_humanos);
+    /* regras da cartilha aplicadas aqui, para não depender só da leitura do modelo */
+    if (anul) comp = [0, 0, 0, 0, 0];
+    else {
+      if (tang) [1, 2, 4].forEach(function (i) { comp[i] = Math.min(comp[i], 40); });
+      if (dh) comp[4] = 0;
+    }
+    var pi = j.proposta_intervencao, prop = null;
+    if (pi && typeof pi === 'object') { prop = {}; ['agente', 'acao', 'meio', 'finalidade', 'detalhamento'].forEach(function (k) { prop[k] = String(pi[k] == null ? '' : pi[k]); }); }
+    var arr = function (v) { return [].concat(v || []).map(String); };
+    return { comp: comp, just: just, fortes: arr(j.pontos_fortes), melhorias: arr(j.melhorias), geral: String(j.comentario_geral || ''),
+      desvios: arr(j.desvios), repertorio: arr(j.repertorio), proposta: prop, anulada: anul ? String(j.motivo_anulacao || 'Motivo não informado.') : '', tang: tang, dh: dh };
   }
   function redApply(rec, p, src) {
-    rec.red = rec.red || {}; rec.red.comp = p.comp; rec.red.fb = { just: p.just || [], fortes: p.fortes || [], melhorias: p.melhorias || [], geral: p.geral || '' }; rec.red.src = src; rec.red.ts = Date.now(); save();
+    rec.red = rec.red || {}; rec.red.comp = p.comp;
+    rec.red.fb = { just: p.just || [], fortes: p.fortes || [], melhorias: p.melhorias || [], geral: p.geral || '', desvios: p.desvios || [], repertorio: p.repertorio || [], proposta: p.proposta || null, anulada: p.anulada || '', tang: !!p.tang, dh: !!p.dh };
+    rec.red.src = src; rec.red.ts = Date.now(); save();
   }
   function apiKey() { try { return localStorage.getItem('estudos_anthropic_key') || ''; } catch (e) { return ''; } }
   async function redApi(rec) {
     var k = apiKey(); if (!k) throw new Error('cadastre a chave da API');
     var r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 3000, messages: [{ role: 'user', content: redPrompt(rec) }] }) });
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 5000, messages: [{ role: 'user', content: redPrompt(rec) }] }) });
     if (r.status === 401) throw new Error('chave da API inválida');
     if (!r.ok) throw new Error('a API respondeu ' + r.status);
     var j = await r.json(); return (j.content || []).map(function (c) { return c.text || ''; }).join('');
@@ -3338,18 +3514,95 @@ html.compact .top .spacer{flex:1}
         '<div class="row" style="gap:8px"><button class="btn sm" data-sm="redcopy">Copiar pedido para o Claude</button><button class="btn sm ghost" data-sm="redpaste">Colar a correção</button>' +
         (apiKey() ? '<button class="btn sm ghost" data-sm="redapi">Corrigir pela API</button>' : '') + '<button class="btn sm ghost" data-sm="redmanual">Lançar notas</button><button class="btn sm ghost" data-sm="rededit">Editar texto</button></div>' + redKeyBox() + '</div>';
     }
-    var fb = r.fb || {};
-    return head + '<div class="smrtot"><b>' + rt + '</b><span class="muted"> / 1000' + (r.src ? ' · ' + ({ claude: 'corrigida pelo Claude', api: 'corrigida pela API', manual: 'notas lançadas por você' }[r.src] || '') : '') + '</span></div>' +
-      r.comp.map(function (c, i) { return '<div class="smcomp"><div class="row" style="justify-content:space-between"><span>C' + (i + 1) + ' · ' + esc(COMPS[i].split(' ').slice(0, 5).join(' ')) + '…</span><b>' + c + '</b></div><div class="bar"><i style="width:' + c / 2 + '%"></i></div>' +
-        (fb.just && fb.just[i] ? '<div class="muted" style="font-size:12px;margin-top:4px">' + esc(fb.just[i]) + '</div>' : '') + '</div>'; }).join('') +
-      (fb.geral ? '<p style="font-size:13px">' + esc(fb.geral) + '</p>' : '') +
-      (fb.fortes && fb.fortes.length ? '<b style="font-size:13px">Pontos fortes</b><ul class="smul">' + fb.fortes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-      (fb.melhorias && fb.melhorias.length ? '<b style="font-size:13px">Para melhorar</b><ul class="smul">' + fb.melhorias.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+    return head + redResultHTML(rec) +
       '<details class="mdet" style="margin-top:8px"><summary>Ver meu texto</summary>' + txt + '</details><div class="row"><button class="btn sm ghost" data-sm="redclear">Refazer a correção</button></div></div>';
   }
   function redKeyBox() {
     return '<details class="mdet" style="margin-top:12px"><summary>Correção automática pela API (opcional)</summary><p class="muted" style="font-size:12px;margin:6px 0">Cole uma chave da API da Anthropic para corrigir sem sair do app. O uso é cobrado na sua conta da Anthropic. A chave fica só neste navegador e não entra no backup.</p>' +
       '<div class="row"><input class="inp" type="password" id="sm-key" placeholder="sk-ant-…" value="' + esc(apiKey()) + '" style="flex:1;min-width:180px"><button class="btn sm" data-sm="keysave">Salvar chave</button>' + (apiKey() ? '<button class="btn sm ghost" data-sm="keyclear">Remover</button>' : '') + '</div></details>';
+  }
+  /* resultado da correção: usado na tela do simulado e na aba Redações */
+  function redResultHTML(rec) {
+    var r = rec.red, rt = redTotal(rec), fb = r.fb || {}, h;
+    h = '<div class="smrtot"><b>' + rt + '</b><span class="muted"> / 1000' + (r.src ? ' · ' + ({ claude: 'corrigida pelo Claude', api: 'corrigida pela API', manual: 'notas lançadas por você' }[r.src] || '') : '') + '</span></div>';
+    if (fb.anulada) h += '<div class="panel smwarn"><b>Redação anulada (nota 0).</b> ' + esc(fb.anulada) + '</div>';
+    else {
+      if (fb.tang) h += '<div class="panel smwarn"><b>Tangenciamento ao tema.</b> Pela matriz, C2, C3 e C5 ficam limitadas a 40 pontos.</div>';
+      if (fb.dh) h += '<div class="panel smwarn"><b>Proposta que desrespeita os direitos humanos.</b> A C5 recebe nota 0.</div>';
+    }
+    h += r.comp.map(function (c, i) {
+      return '<div class="smcomp"><div class="row" style="justify-content:space-between"><span>' + SHORTC[i] + ' <span class="rdnv">' + nivName(c) + '</span></span><b>' + c + '</b></div><div class="bar"><i style="width:' + c / 2 + '%;background:var(--s' + (i + 1) + ')"></i></div>' +
+        '<div class="smdesc">' + esc(NIVEIS[i][Math.round(c / 40)]) + '</div>' +
+        (fb.just && fb.just[i] ? '<div class="muted" style="font-size:12px;margin-top:4px">' + esc(fb.just[i]) + '</div>' : '') + '</div>';
+    }).join('');
+    var P = fb.proposta;
+    if (P) h += '<b style="font-size:13px">Proposta de intervenção</b><ul class="smul">' + [['agente', 'Agente'], ['acao', 'Ação'], ['meio', 'Meio'], ['finalidade', 'Finalidade'], ['detalhamento', 'Detalhamento']].map(function (k) {
+      var v = P[k[0]], no = !v || /^ausente/i.test(v); return '<li><b>' + k[1] + ':</b> ' + (no ? '<span class="muted">não identificado</span>' : esc(v)) + '</li>';
+    }).join('') + '</ul>';
+    return h + (fb.geral ? '<p style="font-size:13px">' + esc(fb.geral) + '</p>' : '') +
+      (fb.fortes && fb.fortes.length ? '<b style="font-size:13px">Pontos fortes</b><ul class="smul">' + fb.fortes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (fb.melhorias && fb.melhorias.length ? '<b style="font-size:13px">Para melhorar</b><ul class="smul">' + fb.melhorias.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (fb.repertorio && fb.repertorio.length ? '<details class="mdet"><summary>Repertório identificado</summary><ul class="smul">' + fb.repertorio.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>' : '') +
+      (fb.desvios && fb.desvios.length ? '<details class="mdet"><summary>Desvios apontados (C1)</summary><ul class="smul">' + fb.desvios.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>' : '');
+  }
+  function redActions(rec) {
+    var k = apiKey();
+    return '<div class="row" style="gap:8px">' + (k ? '<button class="btn sm" data-sm="redapi">Corrigir pela API</button>' : '') +
+      '<button class="btn sm' + (k ? ' ghost' : '') + '" data-sm="redcopy">Copiar pedido para o Claude</button><button class="btn sm ghost" data-sm="redpaste">Colar a correção</button><button class="btn sm ghost" data-sm="redmanual">Lançar notas</button></div>' + redKeyBox();
+  }
+
+  /* ---------- aba Redações: redações avulsas, a qualquer momento ---------- */
+  function RD() { return S.red || (S.red = { list: [] }); }
+  function redRec(id) { return RD().list.filter(function (x) { return x.id === id; })[0]; }
+  function pageRed() {
+    var rec = S.ui.redView ? redRec(S.ui.redView) : null;
+    if (!rec) { S.ui.redView = null; return redHome(); }
+    return redOne(rec);
+  }
+  function redHome() {
+    var L = RD().list.slice().sort(function (a, b) { return (b.created || 0) - (a.created || 0); }), G = essays();
+    var dr = L.filter(function (r) { return redTotal(r) == null; }), dn = L.filter(function (r) { return redTotal(r) != null; });
+    var row = function (r) {
+      var rt = redTotal(r), t = r.red || {};
+      return '<div class="panel w smi"><div class="smih"><div><b class="disp">' + esc(t.theme || 'Sem tema') + '</b><div class="muted" style="font-size:12px">' + dmy(r.date) + ' · ' + words(t.text) + ' palavras</div></div>' +
+        (rt != null ? '<div class="smm"><span class="muted">Nota</span><b>' + rt + '</b></div>' : '') + '</div>' +
+        (rt != null ? '<div class="row" style="gap:6px;margin:8px 0">' + t.comp.map(function (c, i) { return '<span class="tag smc" style="--c:var(--s' + (i + 1) + ')">C' + (i + 1) + ' ' + c + '</span>'; }).join('') + '</div>' : '') +
+        '<div class="row"><button class="btn sm" data-rd="open" data-id="' + r.id + '">' + (rt != null ? 'Ver correção' : 'Continuar') + '</button><button class="btn sm ghost" data-rd="askdel" data-id="' + r.id + '">Excluir</button></div></div>';
+    };
+    var tiles = '';
+    if (G.length) {
+      var tot = G.map(function (x) { return redTotal(x.rec); });
+      tiles = '<div class="tiles" style="margin-top:12px"><div class="tile t-blue"><div class="l">Corrigidas</div><div class="v">' + G.length + '</div></div><div class="tile t-pink"><div class="l">Última nota</div><div class="v">' + tot[tot.length - 1] + '</div></div>' +
+        '<div class="tile t-yellow"><div class="l">Melhor nota</div><div class="v">' + Math.max.apply(0, tot) + '</div></div></div>';
+    }
+    return '<h1>Redações</h1><div class="panel w"><h3 style="margin:0 0 6px">Escreva e corrija quando quiser</h3>' +
+      '<p class="muted" style="font-size:12.5px;margin:0 0 12px">Aqui as redações ficam fora dos simulados. A correção segue as 5 competências e os níveis da cartilha do Enem 2026, e as notas entram em Análise › Redações, com a evolução ao longo do tempo. As redações feitas dentro de um simulado também aparecem lá.</p>' +
+      '<div class="row"><button class="btn" data-rd="new">Nova redação</button></div></div>' + tiles +
+      (dr.length ? '<h2>Rascunhos</h2>' + dr.map(row).join('') : '') +
+      '<h2>Corrigidas</h2>' + (dn.length ? dn.map(row).join('') : '<div class="empty">Nenhuma redação avulsa corrigida ainda. Comece uma nova acima.</div>');
+  }
+  function redOne(rec) {
+    var r = rec.red = rec.red || { theme: '', text: '' }, done = redTotal(rec) != null;
+    var top = '<h1>Redação</h1><div class="row" style="margin:-6px 0 12px"><span class="muted" style="font-size:12px">' + dmy(rec.date) + '</span><span class="spacer"></span><button class="btn sm ghost" data-rd="back">Voltar</button></div>';
+    if (done) {
+      return top + '<div class="panel w">' + (r.theme ? '<div class="muted" style="font-size:12.5px;margin-bottom:8px">Tema: ' + esc(r.theme) + '</div>' : '') + redResultHTML(rec) +
+        '<details class="mdet" style="margin-top:8px"><summary>Ver meu texto</summary><div class="smrtx">' + esc(r.text || '').replace(/\n/g, '<br>') + '</div><div class="muted" style="font-size:12px;margin-top:6px">' + redCount(r.text) + '</div></details>' +
+        '<div class="row" style="margin-top:12px;gap:8px"><button class="btn sm" data-rd="rewrite">Reescrever em nova versão</button><button class="btn sm ghost" data-sm="redclear">Editar e corrigir de novo</button><button class="btn sm ghost" data-rd="askdel" data-id="' + rec.id + '">Excluir</button></div>' +
+        '<p class="muted" style="font-size:11.5px;margin:8px 0 0">“Reescrever” guarda esta correção e abre uma cópia do texto para você melhorar, assim a evolução aparece na análise. “Editar e corrigir de novo” apaga a correção atual.</p></div>';
+    }
+    var ys = Object.keys(TEMAS).sort().reverse();
+    return top + '<div class="panel w"><label class="f">Tema da proposta</label><input class="inp" id="rd-rtheme" maxlength="200" value="' + esc(r.theme) + '" placeholder="Cole a frase temática da proposta">' +
+      '<label class="f" style="margin-top:8px">Ou treine um tema de uma edição anterior</label><select class="inp" id="rd-tpick"><option value="">Escolher tema do Enem…</option>' + ys.map(function (y) { return '<option value="' + y + '">' + y + ' · ' + esc(TEMAS[y]) + '</option>'; }).join('') + '</select>' +
+      '<details class="mdet" style="margin-top:10px"' + (String(r.motiv || '').trim() ? ' open' : '') + '><summary>Textos motivadores da proposta (opcional)</summary><p class="muted" style="font-size:12px;margin:6px 0">Cole a proposta e os textos motivadores. Ajuda a correção a perceber tangenciamento ao tema e cópia de trechos.</p><textarea class="inp" id="rd-rm" rows="6">' + esc(r.motiv || '') + '</textarea></details>' +
+      '<label class="f" style="margin-top:10px">Seu texto dissertativo-argumentativo</label><textarea class="inp smrt" id="rd-rt" rows="18" placeholder="Escreva de 7 a 30 linhas: introdução com ponto de vista, desenvolvimento com argumentos e repertório, e conclusão com proposta de intervenção (ação, agente, meio, finalidade e detalhamento).">' + esc(r.text) + '</textarea>' +
+      '<div class="muted" id="rd-rc" style="font-size:12px;margin:6px 0 12px">' + redCount(r.text) + '</div>' + redActions(rec) +
+      '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-rd="askdel" data-id="' + rec.id + '">Excluir rascunho</button></div></div>';
+  }
+  function essays() {
+    var out = [];
+    SIM().list.forEach(function (r) { if (r.red && r.red.comp) out.push({ id: r.id, kind: 'sim', rec: r, date: r.date, ts: r.red.ts || r.created || 0, title: simTitle(r) }); });
+    RD().list.forEach(function (r) { if (r.red && r.red.comp) out.push({ id: r.id, kind: 'solo', rec: r, date: r.date, ts: r.red.ts || r.created || 0, title: r.red.theme || 'Redação avulsa' }); });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.ts - b.ts); });
   }
   function simResult(rec) {
     var res = rec.res || { areas: {} }, A = res.areas, m = simMedia(rec), U = S.ui, rv = U.simRv = U.simRv || { a: 'ALL', w: true, lim: 10 }, all = simQs(rec), rt = redTotal(rec);
@@ -3427,28 +3680,50 @@ html.compact .top .spacer{flex:1}
       '<h2>Evolução dos acertos</h2><div class="panel w">' + vzLine('vz-ac', lb, acs, { min: 0, max: 45, step: 15, title: 'Acertos por área em cada simulado' }) + '</div>' +
       '<h2>Evolução da proficiência (TRI)</h2><div class="panel w">' + vzLine('vz-pr', lb, prs, { title: 'Nota por área, redação e média em cada simulado' }) +
       '<p class="muted" style="font-size:11.5px;margin:8px 0 0">Notas por TRI aparecem só nos simulados com parâmetros do INEP importados. A linha pontilhada é a média das notas disponíveis.</p></div>' +
-      redAnalysis(L, lb) +
+      '<div class="panel w" style="margin-top:14px"><div class="row" style="justify-content:space-between"><span class="muted" style="font-size:12.5px">A evolução da redação por competência (simulados e avulsas) fica na aba Redações.</span><button class="btn sm ghost" data-pt="ind" data-v="red">Abrir</button></div></div>' +
       '<h2>Todas as pontuações</h2><div class="panel w"><div class="smscr" data-keep><table class="smtbl"><thead><tr><th>Simulado</th><th>Linguagens</th><th>Humanas</th><th>Natureza</th><th>Matemática</th><th>Redação</th><th>Média</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<p class="muted" style="font-size:11.5px;margin:8px 0 0">Cada célula mostra a nota por TRI e, abaixo, os acertos. Toque numa linha para abrir o simulado.</p></div>';
   }
   var VZN = [];
-  function redAnalysis(L, lb) {
-    var G = L.map(function (r, i) { return { r: r, lb: lb[i] }; }).filter(function (x) { return x.r.red && x.r.red.comp; });
-    if (!G.length) return '<h2>Redação por competência</h2><div class="panel w"><div class="empty">Nenhuma redação corrigida ainda. Escreva a redação no Dia 1 de um simulado e registre a correção para ver C1 a C5 aqui.</div></div>';
-    var last = G[G.length - 1].r, cc = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)'];
-    var short = ['C1 Norma culta', 'C2 Tema e gênero', 'C3 Argumentação', 'C4 Coesão', 'C5 Intervenção'];
-    var series = short.map(function (n, i) { return { n: n, code: 'C' + (i + 1), c: cc[i], v: G.map(function (x) { return x.r.red.comp[i]; }) }; });
-    var bars = last.red.comp.map(function (c, i) {
-      var prev = G.length > 1 ? G[G.length - 2].r.red.comp[i] : null, dl = prev == null ? '' : (c - prev > 0 ? ' <span style="color:var(--green)">+' + (c - prev) + '</span>' : (c - prev < 0 ? ' <span style="color:var(--red)">' + (c - prev) + '</span>' : ' <span class="muted">=</span>'));
-      return '<div class="smcomp"><div class="row" style="justify-content:space-between"><span>' + short[i] + '</span><b>' + c + dl + '</b></div><div class="bar"><i style="width:' + c / 2 + '%;background:' + cc[i] + '"></i></div></div>';
+  var VZNM = {};
+  function pageRedAnalysis() {
+    var G = essays();
+    if (!G.length) return '<div class="panel w"><div class="empty">Nenhuma redação corrigida ainda. Escreva uma na aba Redações e peça a correção para ver aqui a evolução da nota e das 5 competências.</div><div class="row" style="justify-content:center"><button class="btn" data-a="nav" data-p="red">Escrever uma redação</button></div></div>';
+    var n = G.length, sum = function (v) { return v.reduce(function (a, b) { return a + b; }, 0); }, tot = G.map(function (x) { return redTotal(x.rec); });
+    var lt = tot[n - 1], prev = n > 1 ? tot[n - 2] : null, best = Math.max.apply(0, tot), avg = sum(tot) / n, nSim = G.filter(function (x) { return x.kind === 'sim'; }).length;
+    var lb = G.map(function (x) { return dmy(x.date).slice(0, 5); }), nm = G.map(function (x) { return x.title + ' · ' + dmy(x.date); });
+    VZNM['vz-rt'] = nm; VZNM['vz-rd'] = nm;
+    var dl = function (d) { return d > 0 ? '<span style="color:var(--green)">+' + d + '</span>' : (d < 0 ? '<span style="color:var(--red)">' + d + '</span>' : '<span class="muted">=</span>'); };
+    var cum = tot.map(function (_, i) { return sum(tot.slice(0, i + 1)) / (i + 1); });
+    var serT = [{ n: 'Nota total', code: 'TOT', c: 'var(--s5)', m: true, v: tot }].concat(n > 1 ? [{ n: 'Média até aqui', code: 'MÉD', c: 'var(--vzink)', d: true, v: cum }] : []);
+    var cc = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)'];
+    var C = [0, 1, 2, 3, 4].map(function (i) {
+      var v = G.map(function (x) { return x.rec.red.comp[i]; }), rc = v.slice(-3);
+      return { v: v, last: v[n - 1], prev: n > 1 ? v[n - 2] : null, avg: sum(v) / n, best: Math.max.apply(0, v), rec: sum(rc) / rc.length };
+    });
+    var bars = C.map(function (c, i) {
+      return '<div class="smcomp"><div class="row" style="justify-content:space-between"><span>' + SHORTC[i] + ' <span class="rdnv">' + nivName(c.last) + '</span></span><b>' + c.last + (c.prev == null ? '' : ' ' + dl(c.last - c.prev)) + '</b></div>' +
+        '<div class="bar"><i style="width:' + c.last / 2 + '%;background:' + cc[i] + '"></i></div><div class="muted" style="font-size:11.5px;margin-top:3px">média ' + Math.round(c.avg) + ' · melhor ' + c.best + '</div></div>';
     }).join('');
-    var wk = last.red.comp.map(function (c, i) { return [c, i]; }).sort(function (a, b) { return a[0] - b[0]; })[0];
-    VZN2 = G.map(function (x) { return simTitle(x.r) + ' · ' + dmy(x.r.date); });
-    return '<h2>Redação por competência</h2><div class="panel w"><div class="smrtot"><b>' + redTotal(last) + '</b><span class="muted"> / 1000 na última redação · ' + G.length + ' corrigida' + (G.length > 1 ? 's' : '') + '</span></div>' + bars +
-      '<p class="muted" style="font-size:12.5px;margin:8px 0 0">Ponto mais fraco agora: <b>' + short[wk[1]] + '</b> (' + wk[0] + '/200).</p></div>' +
-      (G.length > 1 ? '<div class="panel w" style="margin-top:10px"><h3 style="margin:0 0 8px">Evolução das competências</h3>' + vzLine('vz-rd', G.map(function (x) { return x.lb; }), series, { min: 0, max: 200, step: 40, title: 'Nota de cada competência por redação' }) + '<p class="muted" style="font-size:11.5px;margin:8px 0 0">Cada competência vale até 200.</p></div>' : '');
+    var ord = C.map(function (c, i) { return [c.rec, i]; }).sort(function (a, b) { return a[0] - b[0]; }), w = ord[0][1], s = ord[4][1], lv = Math.round(C[w].rec / 40) * 40, nx = Math.min(200, lv + 40);
+    var focus = '<div class="panel w" style="margin-top:10px"><h3 style="margin:0 0 6px">Onde focar agora</h3><p style="font-size:13px;margin:0 0 6px"><b>' + SHORTC[w] + '</b> é o ponto mais fraco (média ' + Math.round(C[w].rec) + '/200' + (n > 3 ? ' nas últimas 3 redações' : '') + '). O mais forte é <b>' + SHORTC[s] + '</b>.</p>' +
+      (lv < 200 ? '<p class="muted" style="font-size:12.5px;margin:0 0 6px">Para chegar a <b>' + nx + '</b> (' + nivName(nx).toLowerCase() + ') na ' + SHORTC[w].split(' ')[0] + ', o texto precisa: <i>' + esc(NIVEIS[w][nx / 40]) + '</i></p>' : '') +
+      '<p class="muted" style="font-size:12.5px;margin:0">' + esc(DICAS[w]) + '</p></div>';
+    var rows = G.slice().reverse().map(function (x) {
+      var c = x.rec.red.comp, t = x.title.length > 48 ? x.title.slice(0, 47) + '…' : x.title;
+      return '<tr ' + (x.kind === 'sim' ? 'data-sm' : 'data-rd') + '="open" data-id="' + x.id + '" class="smrow"><td><b>' + esc(t) + '</b><small>' + dmy(x.date) + ' · ' + (x.kind === 'sim' ? 'Simulado' : 'Avulsa') + '</small></td>' +
+        c.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '<td><b>' + redTotal(x.rec) + '</b></td></tr>';
+    }).join('');
+    return '<div class="tiles" style="margin-top:0"><div class="tile t-blue"><div class="l">Redações corrigidas</div><div class="v">' + n + '</div><span class="s">' + (n - nSim) + ' avulsas · ' + nSim + ' em simulados</span></div>' +
+      '<div class="tile t-pink"><div class="l">Última nota</div><div class="v">' + lt + '</div><span class="s">' + (prev == null ? 'primeira redação' : dl(lt - prev) + ' em relação à anterior') + '</span></div>' +
+      '<div class="tile t-yellow"><div class="l">Melhor nota</div><div class="v">' + best + '</div></div><div class="tile t-mint"><div class="l">Média</div><div class="v">' + Math.round(avg) + '</div>' + (n > 1 ? '<span class="s">' + dl(lt - tot[0]) + ' desde a primeira</span>' : '') + '</div></div>' +
+      '<h2>Evolução da nota</h2><div class="panel w">' + vzLine('vz-rt', lb, serT, { min: 0, max: 1000, step: 200, title: 'Nota total de cada redação' }) +
+      '<p class="muted" style="font-size:11.5px;margin:8px 0 0">Soma das 5 competências, de 0 a 1000. A banca do Enem usa a média de dois avaliadores; aqui é uma estimativa.</p></div>' +
+      '<h2>Competências da última redação</h2><div class="panel w">' + bars + '<p class="muted" style="font-size:11.5px;margin:8px 0 0">Cada competência vale 0, 40, 80, 120, 160 ou 200. A variação compara com a redação anterior.</p></div>' + focus +
+      (n > 1 ? '<h2>Evolução por competência</h2><div class="panel w">' + vzLine('vz-rd', lb, C.map(function (c, i) { return { n: SHORTC[i], code: 'C' + (i + 1), c: cc[i], v: c.v }; }), { min: 0, max: 200, step: 40, title: 'Nota de cada competência por redação' }) + '</div>' : '') +
+      '<h2>Todas as redações</h2><div class="panel w"><div class="smscr" data-keep><table class="smtbl"><thead><tr><th>Redação</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>Total</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="muted" style="font-size:11.5px;margin:8px 0 0">Toque numa linha para abrir a redação e ver a correção.</p></div>';
   }
-  var VZN2 = [];
 
   /* ---------- eventos ---------- */
   function simFile(f) {
@@ -3472,7 +3747,7 @@ html.compact .top .spacer{flex:1}
   function modalText(title, text, acts) { openModal('<h3>' + title + '</h3>' + text + '<div class="mact">' + acts + '</div>'); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-sm]'); if (!b) return;
-    var a = b.dataset.sm, U = S.ui, rec = U.simView ? simRec(U.simView) : null, id = b.dataset.id;
+    var a = b.dataset.sm, U = S.ui, rec = U.page === 'red' ? (U.redView ? redRec(U.redView) : null) : (U.simView ? simRec(U.simView) : null), id = b.dataset.id;
     if (a === 'start') { simStart(); return; }
     if (a === 'open') { var r2 = simRec(id); if (!r2) return; if (U.page !== 'sim') U.page = 'sim'; U.simView = id; U.simN = 0; U.simAP = null; TABS().simA = null; U.simRv = null; save(); render(); window.scrollTo(0, 0); return; }
     if (a === 'back') { U.simView = null; save(); render(); window.scrollTo(0, 0); return; }
@@ -3480,7 +3755,7 @@ html.compact .top .spacer{flex:1}
     if (a === 'askdel') { modalText('Excluir simulado?', '<p>Isso apaga as respostas, as notas e a redação deste simulado.</p>', '<button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn danger" data-sm="del" data-id="' + id + '">Excluir</button>'); return; }
     if (a === 'del') { S.sim.list = SIM().list.filter(function (x) { return x.id !== id; }); if (U.simView === id) U.simView = null; closeModal(); save(); render(); return; }
     if (!rec) return;
-    var all = simQs(rec), cur = TABS().simA;
+    var all = rec.year ? simQs(rec) : [], cur = TABS().simA;
     if (a === 'pick') { rec.ans[id] = b.dataset.l; }
     else if (a === 'clear') { delete rec.ans[id]; }
     else if (a === 'go') { U.simN = +b.dataset.n; }
@@ -3497,6 +3772,7 @@ html.compact .top .spacer{flex:1}
     else if (a === 'recalc') { simCompute(rec).then(function () { save(); render(); }); return; }
     else if (a === 'rvmore') { U.simRv.lim += 10; }
     else if (a === 'rededit') { rec.status = 'run'; TABS().simA = 'RED'; save(); render(); return; }
+    else if ((a === 'redcopy' || a === 'redapi') && !String((rec.red || {}).text || '').trim()) { modalText('Escreva a redação primeiro', '<p>Sem texto não há o que corrigir.</p>', '<button class="btn" data-a="closeModal">Ok</button>'); return; }
     else if (a === 'redcopy') {
       modalText('Pedido de correção', '<p class="muted" style="font-size:12.5px">Copie, cole numa conversa com o Claude e traga a resposta de volta em “Colar a correção”.</p><textarea class="inp" id="sm-pr" rows="9" readonly>' + esc(redPrompt(rec)) + '</textarea><div class="err" id="f-err"></div>',
         '<button class="btn ghost" data-a="closeModal">Fechar</button><button class="btn ghost" data-sm="redpaste">Colar a correção</button><button class="btn" data-sm="copyp">Copiar pedido</button>'); return;
@@ -3544,6 +3820,31 @@ html.compact .top .spacer{flex:1}
     rec.red = rec.red || {}; if (t.id === 'sm-rt') { rec.red.text = t.value; var c = $('#sm-rc'); if (c) c.textContent = redCount(t.value); } else rec.red.theme = t.value;
     clearTimeout(SMT); SMT = setTimeout(save, 400);
   });
+  /* aba Redações: ações, escolha de tema e digitação */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-rd]'); if (!b) return;
+    var a = b.dataset.rd, U = S.ui, id = b.dataset.id;
+    if (a === 'new') { var nr = { id: uid('r'), date: today(), created: Date.now(), red: { theme: '', text: '', motiv: '' } }; RD().list.push(nr); U.page = 'red'; U.redView = nr.id; }
+    else if (a === 'open') { if (!redRec(id)) return; U.page = 'red'; U.redView = id; }
+    else if (a === 'back') { U.redView = null; }
+    else if (a === 'askdel') { modalText('Excluir redação?', '<p>O texto e a correção serão apagados, e a nota sai das estatísticas.</p>', '<button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn danger" data-rd="del" data-id="' + id + '">Excluir</button>'); return; }
+    else if (a === 'del') { S.red.list = RD().list.filter(function (x) { return x.id !== id; }); if (U.redView === id) U.redView = null; closeModal(); }
+    else if (a === 'rewrite') { var src = redRec(U.redView); if (!src) return; var cp = { id: uid('r'), date: today(), created: Date.now(), red: { theme: src.red.theme || '', motiv: src.red.motiv || '', text: src.red.text || '' } }; RD().list.push(cp); U.redView = cp.id; }
+    else return;
+    save(); render(); window.scrollTo(0, 0);
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (t.id !== 'rd-tpick' || !t.value) return;
+    var rec = S.ui.redView ? redRec(S.ui.redView) : null; if (!rec) return;
+    rec.red.theme = TEMAS[t.value] || ''; save(); render();
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (t.id !== 'rd-rt' && t.id !== 'rd-rtheme' && t.id !== 'rd-rm') return;
+    var rec = S.ui.redView ? redRec(S.ui.redView) : null; if (!rec) return;
+    rec.red = rec.red || {};
+    if (t.id === 'rd-rt') { rec.red.text = t.value; var c = $('#rd-rc'); if (c) c.textContent = redCount(t.value); } else if (t.id === 'rd-rm') rec.red.motiv = t.value; else rec.red.theme = t.value;
+    clearTimeout(SMT); SMT = setTimeout(save, 400);
+  });
   setInterval(function () {
     var rec = S && S.ui && S.ui.page === 'sim' && S.ui.simView ? simRec(S.ui.simView) : null;
     if (!rec || rec.status !== 'run' || document.hidden) return;
@@ -3556,7 +3857,7 @@ html.compact .top .spacer{flex:1}
     if (!h) return;
     var v = h.closest('.vz'), d = VZD[v.id]; if (!d) return; var i = +h.dataset.i, tip = v.querySelector('.vz-tip'), cr = v.querySelector('.vz-cross'), x = d.xs[i];
     cr.setAttribute('x1', x); cr.setAttribute('x2', x); cr.style.display = '';
-    tip.innerHTML = '<b>' + esc((v.id === 'vz-rd' ? VZN2[i] : VZN[i]) || d.labels[i]) + '</b>' + d.series.map(function (s) { return s.v[i] == null ? '' : '<div><i style="background:' + s.c + '"></i>' + esc(s.n) + ' <b>' + d.fmt(s.v[i]) + '</b></div>'; }).join('');
+    tip.innerHTML = '<b>' + esc(((VZNM[v.id] || VZN)[i]) || d.labels[i]) + '</b>' + d.series.map(function (s) { return s.v[i] == null ? '' : '<div><i style="background:' + s.c + '"></i>' + esc(s.n) + ' <b>' + d.fmt(s.v[i]) + '</b></div>'; }).join('');
     tip.style.display = 'block'; var p = x / d.W * 100; tip.style.left = Math.min(Math.max(p, 22), 78) + '%';
   });
 
