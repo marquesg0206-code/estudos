@@ -1,17 +1,22 @@
 {
+  "id": "./",
   "name": "Estudos · Soldado PE",
   "short_name": "Estudos",
-  "description": "Plano de estudos, flashcards e indicadores para o concurso de Soldado PM/CBM-PE.",
+  "description": "Planejador de estudos para o concurso de Soldado PE: plano semanal, foco, questões, simulados, redações e flashcards.",
   "lang": "pt-BR",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#F3EBDD",
-  "theme_color": "#2B231C",
+  "background_color": "#080E20",
+  "theme_color": "#080E20",
+  "categories": ["education", "productivity"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/computador.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "Início no computador" },
+    { "src": "screenshots/celular.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Início no celular" }
   ]
 }
