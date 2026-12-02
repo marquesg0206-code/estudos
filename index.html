@@ -1428,6 +1428,9 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
 @media (prefers-reduced-motion:reduce){.sc *{animation:none!important}}
 .btn svg,.ac-ic svg,.fo-env em svg,.sp-card h3 svg,.fo-card h3 svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .ac-ic svg{stroke-width:1.8}
+.pl-warn{border-color:var(--yellow,#d9a400)!important}
+.pl-warn svg{width:16px;height:16px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.pl-rv input{margin-top:3px}
 </style>
 </head>
 <body>
@@ -1925,9 +1928,10 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   var MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var PAGES = [
     ['home', 'Início', 'home'], ['plan', 'Planejamento', 'kanban'], ['cycles', 'Ciclos de estudo', 'cycle'],
-    ['subjects', 'Matérias', 'book'], ['ind', 'Análise', 'pie'], ['timer', 'Foco e tempo', 'stopwatch'], ['qs', 'Questões', 'list'], ['sim', 'Simulados', 'exam'], ['red', 'Redações', 'edit'], ['cards', 'Flashcards', 'cards'], ['mat', 'Materiais', 'layers']
+    ['subjects', 'Matérias', 'book'], ['ind', 'Análise', 'pie'], ['timer', 'Foco e tempo', 'stopwatch'], ['qs', 'Questões', 'list'], ['sim', 'Simulados', 'exam'], ['red', 'Redações', 'edit'], ['cards', 'Flashcards', 'cards'], ['mat', 'Materiais', 'layers'], ['plus', 'Metas', 'target']
   ];
   var ICONS = {
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     exam: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3h6v3H9zM8.5 14l2.2 2.2L15.5 11"/>',
     home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>', kanban: '<rect x="3" y="3" width="6" height="18" rx="1"/><rect x="12" y="3" width="6" height="11" rx="1"/>',
     cycle: '<path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/>', book: '<path d="M4 4h12a3 3 0 013 3v13H7a3 3 0 01-3-3zM4 17a3 3 0 013-3h12"/>',
@@ -1964,7 +1968,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   /* ---------- estado ---------- */
   function fresh(keepLogs) {
     var pl = P.buildPlan(), old = S || {};
-    S = { v: 1, name: old.name || 'Gabriel', exam: P.EXAM, timer: old.timer, ans: old.ans, myqs: old.myqs, rev: old.rev, fc: old.fc, profile: old.profile, subj: old.subj, theme: old.theme || 'dark', skin: old.skin || 'orbita', look: old.look || DS.norm(null), foco: old.foco, sess: old.sess, topics: pl.topics, cards: pl.cards, logs: keepLogs ? (old.logs || []) : [], seq: 5000,
+    S = { v: 1, name: old.name || 'Gabriel', exam: P.EXAM, timer: old.timer, ans: old.ans, myqs: old.myqs, rev: old.rev, fc: old.fc, profile: old.profile, subj: old.subj, theme: old.theme || 'dark', skin: old.skin || 'orbita', look: old.look || DS.norm(null), foco: old.foco, sess: old.sess, ach: old.ach, plus: old.plus, topics: pl.topics, cards: pl.cards, logs: keepLogs ? (old.logs || []) : [], seq: 5000,
       ui: { page: 'home', week: curWeek(), view: 'days', mat: 'LP', per: 'week', off: 0, editLog: null } };
   }
   function load() {
@@ -2051,7 +2055,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
       '<div class="tile t-blue"><div class="l">Tempo estudado</div><div class="v">' + fmt(tot.min) + '</div><span class="s">' + S.logs.length + ' registros</span></div>' +
       '<div class="tile t-yellow"><div class="l">Acertos em questões</div><div class="v">' + (tot.pct == null ? '—' : tot.pct + '%') + '</div><span class="s">' + tot.q + ' questões</span></div>' +
       '<div class="tile t-mint"><div class="l">Semana do plano</div><div class="v">' + (inPlan ? (weekOf(t) + 1) + ' de ' + P.WEEKS : 'Começa em ' + Math.max(0, -dayDiff(t, P.START)) + ' d') + '</div><span class="s">02/11/2026 a 28/02/2027</span></div></div>' +
-      '<div class="panel w"><h3 style="margin:0 0 10px">' + esc(label) + '</h3>' + items + '</div>' +
+      (window.__plusHome ? window.__plusHome() : '') + '<div class="panel w"><h3 style="margin:0 0 10px">' + esc(label) + '</h3>' + items + '</div>' +
       '<div style="height:14px"></div>' + profileHTML() + (COMPACT ? '<div class="panel" style="margin-top:14px"><b>Backup</b><div class="row" style="margin-top:8px"><button class="btn sm" data-a="export">Exportar</button><button class="btn sm ghost" data-a="import">Importar</button><button class="btn sm ghost" data-a="reset">Restaurar plano</button></div><p class="muted" style="font-size:12px;margin:8px 0 0">Esta versão guarda os dados só neste aparelho. Para levar o progresso do computador para cá (ou o contrário), exporte e importe o arquivo de backup.</p></div>' : '');
   }
 
@@ -2343,15 +2347,15 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   });
 
   /* ---------- render ---------- */
-  var FN = { home: pageHome, plan: pagePlan, cycles: pageCycles, subjects: pageSubjects, stats: pageStats, time: pageTime, timer: pageFocus, qs: pageQs, sim: pageSim, red: pageRed, ind: pagePerf, mat: pageMat, cards: pageCards };
+  var FN = { home: pageHome, plan: pagePlan, cycles: pageCycles, subjects: pageSubjects, stats: pageStats, time: pageTime, timer: pageFocus, qs: pageQs, sim: pageSim, red: pageRed, ind: pagePerf, mat: pageMat, cards: pageCards, plus: pagePlus };
   function render() {
     var keep = [].map.call(document.querySelectorAll('#page [data-keep]'), function (e) { return e.scrollLeft; });
-    var short = { home: 'Início', plan: 'Plano', cycles: 'Ciclos', subjects: 'Matérias', stats: 'Números', time: 'Tempo', timer: 'Foco', qs: 'Questões', cards: 'Cards', ind: 'Análise', mat: 'Materiais', sim: 'Simulados', red: 'Redação' };
+    var short = { home: 'Início', plan: 'Plano', cycles: 'Ciclos', subjects: 'Matérias', stats: 'Números', time: 'Tempo', timer: 'Foco', qs: 'Questões', cards: 'Cards', ind: 'Análise', mat: 'Materiais', sim: 'Simulados', red: 'Redação', plus: 'Metas' };
     $('#nav').innerHTML = '<div class="grp">Geral</div>' + PAGES.map(function (p) { return '<a class="' + (S.ui.page === p[0] ? 'on' : '') + '" data-a="nav" data-p="' + p[0] + '">' + ico(p[2]) + (COMPACT ? short[p[0]] : p[1]) + '</a>'; }).join('');
     var hs = document.querySelector('#page .hmscroll'), hsl = hs ? hs.scrollLeft : null;
     $('#page').innerHTML = FN[S.ui.page](); updateBadge(); fcPost(hsl); animPage();
     [].forEach.call(document.querySelectorAll('#page [data-keep]'), function (e, i) { if (keep[i]) e.scrollLeft = keep[i]; });
-    updateTop(); tick(true); if (window.__tui) window.__tui(); if (window.__spp) window.__spp(); if (window.__ach) window.__ach();
+    updateTop(); tick(true); if (window.__tui) window.__tui(); if (window.__spp) window.__spp(); if (window.__ach) window.__ach(); if (window.__plus) window.__plus();
   }
 
   var lastC = [];
@@ -2451,7 +2455,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   }
   function exportData() {
     var blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'estudos-backup-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+    a.href = URL.createObjectURL(blob); a.download = 'estudos-backup-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); PL().bk.last = Date.now(); save();
   }
 
   document.addEventListener('click', function (e) {
@@ -2490,6 +2494,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     else if (a === 'export') exportData();
     else if (a === 'import') $('#importfile').click();
     else if (a === 'reset') openModal('<h3>Restaurar plano original?</h3><p>Os tópicos voltam ao planejamento inicial (status e edições do plano serão perdidos). Seus registros de tempo e questões são mantidos.</p><div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn danger" data-a="doReset">Restaurar</button></div>');
+    else if (a === 'doResched') { resched(); closeModal(); render(); toast('Atrasados redistribuídos.'); }
     else if (a === 'doReset') { fresh(true); S.ui.page = 'plan'; closeModal(); save(); render(); }
   });
   document.addEventListener('change', function (e) {
@@ -3110,6 +3115,227 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     return '<h1>Conquistas</h1><div class="tiles" style="margin-top:0"><div class="tile t-blue"><div class="l">Conquistas</div><div class="v">' + got + ' de ' + L.length + '</div></div><div class="tile t-pink"><div class="l">Sequência atual</div><div class="v">' + st.streak + (st.streak === 1 ? ' dia' : ' dias') + '</div><span class="s">melhor: ' + st.best + '</span></div><div class="tile t-mint"><div class="l">Horas totais</div><div class="v">' + Math.floor(st.hours) + ' h</div></div><div class="tile"><div class="l">Questões</div><div class="v">' + st.q + '</div></div></div>' +
       '<p class="muted" style="font-size:12.5px">Ambientes e variações do Pip desbloqueiam com as horas de evolução (' + h.toFixed(1).replace('.', ',') + ' h). Elas ficam em “Ajustes do foco”.</p>' + body;
   }
+  /* =====================================================================
+     METAS E REVISÃO — revisão espaçada, "o que estudar hoje", caderno de erros,
+     metas semanais, projeção até a prova e backup automático.
+     Tudo em S.plus (campo novo, opcional). Nenhum dado existente é alterado,
+     exceto "Redistribuir atrasados", que pede confirmação e pode ser desfeito.
+     ===================================================================== */
+  var WHY = [['atencao', 'Falta de atenção'], ['nao_sabia', 'Não sabia o conteúdo'], ['confundiu', 'Confundi conceitos'], ['interp', 'Erro de interpretação'], ['tempo', 'Falta de tempo'], ['chute', 'Chute']];
+  function whyName(k) { for (var i = 0; i < WHY.length; i++) if (WHY[i][0] === k) return WHY[i][1]; return 'Sem motivo'; }
+  function PL() { var p = S.plus || (S.plus = {}); p.goal = p.goal || { h: 10, q: 100 }; p.seen = p.seen || {}; p.rv = p.rv || []; p.errs = p.errs || []; p.why = p.why || {}; p.bk = p.bk || { last: 0, auto: false, lastAuto: 0 }; return p; }
+  var RV_STEPS = [1, 7, 30];
+  function scheduleRv(kind, ref, subj, title, base, keepPast) {
+    var p = PL(), t = today();
+    RV_STEPS.forEach(function (n) {
+      var due = P.addDays(base, n); if (due < t && !keepPast) return;
+      if (p.rv.some(function (r) { return r.kind === kind && r.ref === ref && r.n === n; })) return;
+      p.rv.push({ id: uid('v'), kind: kind, ref: ref, subj: subj, title: title, due: due < t ? t : due, n: n, done: 0 });
+    });
+  }
+  function plusSync() {
+    if (!S || !S.cards) return false;
+    var p = PL(), ch = false, t = today(), first = !p.init, cs = realCards(), ids = {};
+    cs.forEach(function (c) {
+      ids[c.id] = 1;
+      if (c.status === 'done') {
+        if (!p.seen[c.id]) { p.seen[c.id] = Date.now(); ch = true; var b = first ? c.date : t; if (b <= t && P.addDays(b, 30) >= t) scheduleRv('card', c.id, c.subj, c.title, b); }
+      } else if (p.seen[c.id]) {
+        delete p.seen[c.id]; ch = true;
+        p.rv = p.rv.filter(function (r) { return !(r.kind === 'card' && r.ref === c.id && !r.done); });
+      }
+    });
+    if (first) { p.init = 1; ch = true; }
+    var n0 = p.rv.length; p.rv = p.rv.filter(function (r) { return r.kind !== 'card' || ids[r.ref]; }); if (p.rv.length !== n0) ch = true;
+    if (ch) save();
+    return ch;
+  }
+  /* ----- helpers de cálculo ----- */
+  function weekStart() { return P.addDays(today(), -((new Date().getDay() + 6) % 7)); }
+  function overdue() { var t = today(); return realCards().filter(function (c) { return c.date < t && c.status !== 'done'; }); }
+  function paceMin() { var t = today(), a = agg(logsIn(P.addDays(t, -13), t)); return a.min / 14; }
+  function subjName(k) { return (SUBJ[k] || {}).name || k; }
+  function subjOpts(sel) { return ALLS.map(function (s) { return '<option value="' + s.k + '"' + (sel === s.k ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join(''); }
+  function suggestions() {
+    var t = today(), w7 = P.addDays(t, -6), by = {};
+    realCards().forEach(function (c) {
+      if (c.status === 'done') return;
+      var b = by[c.subj] || (by[c.subj] = { k: c.subj, od: 0, alta: 0, next: null, rest: 0 });
+      b.rest++;
+      if (c.date < t) { b.od++; if (c.imp === 'alta') b.alta++; }
+      var better = !b.next || (c.date < t && b.next.date >= t) || (((c.date < t) === (b.next.date < t)) && ((c.imp === 'alta' && b.next.imp !== 'alta') || (c.imp === b.next.imp && c.date < b.next.date)));
+      if (better) b.next = c;
+    });
+    return Object.keys(by).map(function (k) {
+      var b = by[k], a = agg(S.logs.filter(function (l) { return l.subj === k; })), r7 = agg(logsIn(w7, t).filter(function (l) { return l.subj === k; })), why = [], sc = 0;
+      sc += Math.min(b.od, 12) * 1 + b.alta * 1.5;
+      if (b.od) why.push(b.od + ' tópico' + (b.od > 1 ? 's' : '') + ' atrasado' + (b.od > 1 ? 's' : ''));
+      if (a.q >= 10 && a.pct != null && a.pct < 70) { sc += (70 - a.pct) / 6; why.push('acerto de ' + a.pct + '%'); }
+      if (!r7.min) { sc += 3; why.push('sem estudo há 7 dias'); }
+      if (b.alta) why.push(b.alta + ' de incidência alta');
+      b.sc = sc; b.why = why; return b;
+    }).filter(function (b) { return b.sc > 0; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 3);
+  }
+  function bkInfo() {
+    var p = PL(), days = p.bk.last ? Math.floor((Date.now() - p.bk.last) / 864e5) : null;
+    return { days: days, stale: S.logs.length + realCards().filter(function (c) { return c.status === 'done'; }).length > 0 && (days == null || days >= 7) };
+  }
+  function bkBanner() {
+    var b = bkInfo(); if (!b.stale) return '';
+    return '<div class="panel w pl-warn"><div class="row" style="justify-content:space-between;gap:10px"><span>' + oi('shield') + (b.days == null ? ' Você ainda não fez nenhum backup.' : ' Faz ' + b.days + ' dias desde o último backup.') + '</span><span class="row" style="gap:6px"><button class="btn sm" data-a="export">Exportar agora</button><button class="btn sm ghost" data-pt="plus" data-v="bkp">Automático</button></span></div></div>';
+  }
+  /* ----- revisões ----- */
+  function rvDue() { var t = today(); return PL().rv.filter(function (r) { return !r.done && r.due <= t; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; }); }
+  function rvRow(r) {
+    var late = r.due < today();
+    return '<div class="lcard pl-rv"><label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" data-x="rvdone" data-id="' + r.id + '"><span><b>' + esc(r.title) + '</b><br><span class="muted" style="font-size:12px">' + (r.kind === 'err' ? 'Erro · ' : '') + esc(subjName(r.subj)) + ' · revisão de ' + r.n + ' dia' + (r.n > 1 ? 's' : '') + (late ? ' · atrasada desde ' + dmy(r.due) : '') + '</span></span></label></div>';
+  }
+  function rvBlock() {
+    var d = rvDue(), up = PL().rv.filter(function (r) { return !r.done && r.due > today() && r.due <= P.addDays(today(), 7); }).length;
+    return '<div class="panel w"><h3 style="margin:0 0 4px">Revisões de hoje <span class="muted" style="font-weight:500;font-size:13px">· ' + d.length + '</span></h3><p class="muted" style="font-size:12.5px;margin:0 0 10px">Ao concluir um tópico, ele volta em 1, 7 e 30 dias para fixar.' + (up ? ' Nos próximos 7 dias: ' + up + '.' : '') + '</p>' +
+      (d.slice(0, 12).map(rvRow).join('') || '<div class="empty">Nenhuma revisão pendente. Conclua tópicos no planejamento para gerar revisões.</div>') + (d.length > 12 ? '<p class="muted" style="font-size:12px">+ ' + (d.length - 12) + ' revisões</p>' : '') + '</div>';
+  }
+  function sugBlock() {
+    var L = suggestions();
+    return '<div class="panel w"><h3 style="margin:0 0 10px">O que estudar hoje</h3>' + (L.map(function (b, i) {
+      return '<div class="lcard"><div class="t"><span>' + (i + 1) + '. ' + esc(subjName(b.k)) + '</span><span class="muted">' + (b.next ? (b.next.min || 0) + ' min' : '') + '</span></div>' +
+        (b.next ? '<div class="row"><span>' + esc(b.next.title) + '</span></div>' : '') + '<div class="muted" style="font-size:12px;margin-top:4px">Por quê: ' + esc(b.why.join(' · ')) + '</div></div>';
+    }).join('') || '<div class="empty">Tudo em dia. Bom trabalho!</div>') + '</div>';
+  }
+  /* ----- metas ----- */
+  function goalHTML() {
+    var p = PL(), g = p.goal, ws = weekStart(), t = today(), k = (new Date().getDay() + 6) % 7, a = agg(logsIn(ws, t)), h = a.min / 60;
+    var ph = Math.min(100, Math.round(h / g.h * 100)), pq = Math.min(100, Math.round(a.q / g.q * 100)), expH = g.h * (k + 1) / 7, expQ = g.q * (k + 1) / 7;
+    var missed = 0; for (var i = 0; i < k; i++) { if (!agg(logsIn(P.addDays(ws, i), P.addDays(ws, i))).min) missed++; }
+    var rest = 6 - k, needH = Math.max(0, g.h - h), msg;
+    if (h >= g.h && a.q >= g.q) msg = 'Meta da semana batida. Parabéns!';
+    else if (h + 0.01 >= expH) msg = 'Você está no ritmo' + (needH > 0 ? '. Faltam ' + (needH).toFixed(1).replace('.', ',') + ' h' + (rest > 0 ? ', ou ' + (needH / rest).toFixed(1).replace('.', ',') + ' h por dia até domingo' : '') + '.' : '.');
+    else msg = 'Abaixo do ritmo em ' + (expH - h).toFixed(1).replace('.', ',') + ' h. ' + (rest > 0 ? 'Para fechar a semana: ' + (needH / rest).toFixed(1).replace('.', ',') + ' h por dia até domingo.' : 'Hoje é o último dia da semana.');
+    var od = overdue().length, un = PL().undo;
+    return '<div id="pl-goal"><div class="panel w"><div class="fgrid"><div><label class="f">Meta de horas por semana</label><input class="inp" id="pl-gh" type="number" min="1" max="100" step="0.5" value="' + g.h + '" data-xc="goal"></div><div><label class="f">Meta de questões por semana</label><input class="inp" id="pl-gq" type="number" min="0" max="2000" step="10" value="' + g.q + '" data-xc="goal"></div></div></div>' +
+      '<div class="panel w"><h3 style="margin:0 0 10px">Esta semana</h3>' +
+      '<div class="row" style="justify-content:space-between"><span>Horas: <b>' + h.toFixed(1).replace('.', ',') + ' de ' + g.h + '</b></span><span class="muted">esperado até hoje: ' + expH.toFixed(1).replace('.', ',') + ' h</span></div><div class="bar fo-bar"><i style="width:' + ph + '%"></i></div>' +
+      '<div class="row" style="justify-content:space-between;margin-top:10px"><span>Questões: <b>' + a.q + ' de ' + g.q + '</b></span><span class="muted">esperado: ' + Math.round(expQ) + '</span></div><div class="bar fo-bar"><i style="width:' + pq + '%"></i></div>' +
+      '<p style="margin:12px 0 0">' + esc(msg) + (missed ? ' Você ficou ' + missed + ' dia' + (missed > 1 ? 's' : '') + ' sem estudar nesta semana.' : '') + '</p></div>' +
+      '<div class="panel w"><h3 style="margin:0 0 6px">Ajustar o plano</h3><p class="muted" style="font-size:12.5px;margin:0 0 10px">' + (od ? 'Há ' + od + ' tópicos atrasados. Você pode redistribuí-los nos próximos dias (cerca de 90 min extras por dia, depois do que já estava agendado). É possível desfazer.' : 'Nenhum tópico atrasado.') + '</p><div class="row" style="gap:8px">' +
+      (od ? '<button class="btn sm" data-x="resched">Redistribuir atrasados</button>' : '') + (un && Object.keys(un).length ? '<button class="btn sm ghost" data-x="unresched">Desfazer última redistribuição</button>' : '') + '</div></div></div>';
+  }
+  function resched() {
+    var od = overdue().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : (a.order || 0) - (b.order || 0)); }), t = today(), day = t, used = 0, undo = {}, i = 0, last = S.exam;
+    od.forEach(function (c) {
+      var m = c.min || 60; if (used + m > 90 && used > 0) { day = P.addDays(day, 1); used = 0; }
+      if (day > last) day = last;
+      undo[c.id] = { date: c.date, order: c.order }; c.date = day; c.order = 1000 + (i++); used += m;
+    });
+    PL().undo = undo; save();
+  }
+  function unresched() {
+    var u = PL().undo || {}; S.cards.forEach(function (c) { if (u[c.id]) { c.date = u[c.id].date; c.order = u[c.id].order; } }); PL().undo = null; save();
+  }
+  /* ----- projeção ----- */
+  function projBlock() {
+    var t = today(), cs = realCards(), rest = cs.filter(function (c) { return c.status !== 'done'; }), rm = rest.reduce(function (a, c) { return a + (c.min || 0); }, 0), tm = cs.reduce(function (a, c) { return a + (c.min || 0); }, 0);
+    var dl = Math.max(1, dayDiff(S.exam, t)), pace = paceMin(), need = rm / dl, cap = pace * dl, cov = rm ? Math.min(100, Math.round(cap / rm * 100)) : 100;
+    var fin = pace > 0 && rm ? P.addDays(t, Math.ceil(rm / pace)) : null, ok = rm === 0 || (pace > 0 && cap >= rm), hm = function (m) { return Math.floor(m / 60) + 'h' + pad(Math.round(m % 60)); };
+    var msg = !rm ? 'Você concluiu todo o conteúdo planejado.' : (pace <= 0 ? 'Sem estudo nos últimos 14 dias, então não há ritmo para projetar. Para terminar até a prova, você precisaria de ' + hm(need) + ' por dia.' :
+      (ok ? 'No ritmo atual (' + hm(pace) + ' por dia), você termina o conteúdo por volta de ' + dmy(fin) + ', antes da prova.' : 'No ritmo atual (' + hm(pace) + ' por dia), você cobriria cerca de ' + cov + '% do que falta. Para terminar até a prova, precisaria de ' + hm(need) + ' por dia (' + (need / Math.max(pace, 1)).toFixed(1).replace('.', ',') + '× o ritmo atual).'));
+    var subs = P.SUBJECTS.map(function (s) {
+      var l = cs.filter(function (c) { return c.subj === s.k; }), r = l.filter(function (c) { return c.status !== 'done'; }), rmin = r.reduce(function (a, c) { return a + (c.min || 0); }, 0), pct = l.length ? Math.round((l.length - r.length) / l.length * 100) : 0;
+      return { s: s, pct: pct, rmin: rmin, n: l.length };
+    }).filter(function (x) { return x.n; }).sort(function (a, b) { return a.pct - b.pct; });
+    return '<div class="tiles" style="margin-top:0"><div class="tile t-blue"><div class="l">Falta estudar</div><div class="v">' + hm(rm) + '</div><span class="s">de ' + hm(tm) + ' no plano</span></div><div class="tile ' + (ok ? 't-mint' : 't-pink') + '"><div class="l">Ritmo atual</div><div class="v">' + hm(pace) + '/dia</div><span class="s">média dos últimos 14 dias</span></div><div class="tile t-yellow"><div class="l">Necessário</div><div class="v">' + hm(need) + '/dia</div><span class="s">' + dl + ' dias até a prova</span></div><div class="tile"><div class="l">Cobertura prevista</div><div class="v">' + (rm ? cov + '%' : '100%') + '</div></div></div>' +
+      '<div class="panel w"><p style="margin:0">' + esc(msg) + '</p></div><div class="panel w"><h3 style="margin:0 0 10px">Por disciplina</h3>' + subs.map(function (x) {
+        return '<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><span>' + esc(x.s.name) + '</span><span class="muted">' + x.pct + '% · faltam ' + hm(x.rmin) + '</span></div><div class="bar fo-bar"><i style="width:' + x.pct + '%"></i></div></div>';
+      }).join('') + '</div>';
+  }
+  /* ----- caderno de erros ----- */
+  function errItems() {
+    var p = PL(), L = [];
+    ANS().forEach(function (a) { if (!a.ok) L.push({ key: a.id, src: 'q', date: a.date, subj: a.subj, topic: a.topic, why: p.why[a.id] || '', note: a.qs && a.qs.txt ? String(a.qs.txt).slice(0, 140) : '' }); });
+    p.errs.forEach(function (e) { L.push({ key: e.id, src: 'm', date: e.date, subj: e.subj, topic: e.topic, why: e.why, note: e.note }); });
+    return L.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  }
+  function countBy(L, f) { var m = {}; L.forEach(function (x) { var k = f(x); m[k] = (m[k] || 0) + 1; }); return Object.keys(m).map(function (k) { return [k, m[k]]; }).sort(function (a, b) { return b[1] - a[1]; }); }
+  function barList(rows, total) { return rows.map(function (r) { return '<div style="margin-bottom:8px"><div class="row" style="justify-content:space-between"><span>' + esc(r[0]) + '</span><span class="muted">' + r[1] + '</span></div><div class="bar fo-bar"><i style="width:' + Math.round(r[1] / total * 100) + '%"></i></div></div>'; }).join(''); }
+  function errBlock() {
+    var L = errItems(), p = PL(), wo = function (sel) { return '<option value="">Motivo…</option>' + WHY.map(function (w) { return '<option value="' + w[0] + '"' + (sel === w[0] ? ' selected' : '') + '>' + w[1] + '</option>'; }).join(''); };
+    var form = '<div class="panel w"><h3 style="margin:0 0 10px">Registrar um erro</h3><div class="fgrid"><div><label class="f">Disciplina</label><select class="inp" id="pe-s">' + subjOpts('LP') + '</select></div><div><label class="f">Assunto</label><input class="inp" id="pe-t" placeholder="Ex.: Crase"></div><div><label class="f">Motivo</label><select class="inp" id="pe-w">' + wo('') + '</select></div><div><label class="f">Anotação (opcional)</label><input class="inp" id="pe-n" placeholder="O que eu deveria lembrar?"></div></div><div class="row" style="margin-top:10px"><button class="btn" data-x="erradd">Salvar e agendar revisões</button></div><p class="muted" style="font-size:12px;margin:8px 0 0">Os erros das questões que você responde na aba Questões entram aqui sozinhos. Você só escolhe o motivo.</p></div>';
+    var withWhy = L.filter(function (x) { return x.why; });
+    var pat = L.length ? '<div class="panel w"><h3 style="margin:0 0 10px">Padrões</h3><div class="ac-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))"><div><b>Por motivo</b><div style="margin-top:8px">' + (withWhy.length ? barList(countBy(withWhy, function (x) { return whyName(x.why); }), withWhy.length) : '<span class="muted">Escolha o motivo dos erros para ver o padrão.</span>') + '</div></div><div><b>Por disciplina</b><div style="margin-top:8px">' + barList(countBy(L, function (x) { return subjName(x.subj); }).slice(0, 5), L.length) + '</div></div><div><b>Assuntos que mais erro</b><div style="margin-top:8px">' + barList(countBy(L.filter(function (x) { return x.topic; }), function (x) { return x.topic; }).slice(0, 5), L.length) + '</div></div></div></div>' : '';
+    var sch = {}; p.rv.forEach(function (r) { if (r.kind === 'err') sch[r.ref] = 1; });
+    var list = '<div class="panel w"><h3 style="margin:0 0 10px">Meus erros <span class="muted" style="font-weight:500;font-size:13px">· ' + L.length + '</span></h3>' + (L.slice(0, 40).map(function (x) {
+      return '<div class="lcard"><div class="t"><span>' + esc(subjName(x.subj)) + (x.topic ? ' · ' + esc(x.topic) : '') + '</span><span class="muted">' + dmy(x.date) + '</span></div>' + (x.note ? '<div class="muted" style="font-size:12px;margin:2px 0 6px">' + esc(x.note) + '</div>' : '') + '<div class="row" style="gap:8px"><select class="inp" style="max-width:220px" data-xc="errwhy" data-id="' + x.key + '" data-src="' + x.src + '">' + wo(x.why) + '</select>' +
+        (sch[x.key] ? '<span class="muted" style="font-size:12px">Revisão agendada</span>' : '<button class="btn sm ghost" data-x="errrev" data-id="' + x.key + '">Agendar revisão</button>') + (x.src === 'm' ? '<button class="btn sm ghost" data-x="errdel" data-id="' + x.key + '">Excluir</button>' : '') + '</div></div>';
+    }).join('') || '<div class="empty">Nenhum erro registrado ainda.</div>') + '</div>';
+    return form + pat + list;
+  }
+  /* ----- backup ----- */
+  var BKSUP = typeof window.showSaveFilePicker === 'function';
+  function idb(mode, fn) { return new Promise(function (res, rej) { var o = indexedDB.open('estudos_bk', 1); o.onupgradeneeded = function () { o.result.createObjectStore('h'); }; o.onerror = function () { rej(o.error); }; o.onsuccess = function () { var tx = o.result.transaction('h', mode), r = fn(tx.objectStore('h')); tx.oncomplete = function () { res(r && r.result); }; tx.onerror = function () { rej(tx.error); }; }; }); }
+  var BKNEED = false;
+  function bkWrite(h) {
+    return h.createWritable().then(function (w) { return w.write(JSON.stringify(S, null, 1)).then(function () { return w.close(); }); }).then(function () { var b = PL().bk; b.last = b.lastAuto = Date.now(); save(); BKNEED = false; });
+  }
+  function bkAuto(force) {
+    var b = PL().bk; if (!BKSUP || !b.auto || (!force && Date.now() - b.lastAuto < 864e5)) return;
+    idb('readonly', function (s) { return s.get('file'); }).then(function (h) {
+      if (!h) return; return h.queryPermission({ mode: 'readwrite' }).then(function (p) { if (p === 'granted') return bkWrite(h); BKNEED = true; });
+    }).catch(function () {});
+  }
+  function bkBlock() {
+    var p = PL(), b = bkInfo(), when = p.bk.last ? new Date(p.bk.last).toLocaleString('pt-BR') : 'nunca';
+    return '<div class="panel w"><h3 style="margin:0 0 6px">Backup dos dados</h3><p class="muted" style="font-size:12.5px;margin:0 0 10px">Seus dados ficam só neste navegador. Se o cache for limpo ou o navegador reinstalado, eles somem. Último backup: <b>' + when + '</b>.</p><div class="row" style="gap:8px"><button class="btn sm" data-a="export">Exportar agora</button><button class="btn sm ghost" data-a="import">Importar backup</button></div></div>' +
+      '<div class="panel w"><h3 style="margin:0 0 6px">Backup automático em arquivo</h3>' + (BKSUP ? '<p class="muted" style="font-size:12.5px;margin:0 0 10px">Escolha um arquivo, de preferência dentro de uma pasta sincronizada (Google Drive, OneDrive, Dropbox). O app o atualiza sozinho uma vez por dia, quando você o abre. Isso também serve para levar o progresso entre computadores: importe o arquivo no outro.</p><div class="row" style="gap:8px">' +
+        '<button class="btn sm" data-x="bkchoose">' + (p.bk.auto ? 'Trocar arquivo' : 'Escolher arquivo') + '</button>' + (p.bk.auto ? '<button class="btn sm ghost" data-x="bkrun">Salvar agora</button><button class="btn sm ghost" data-x="bkoff">Desativar</button>' : '') + '</div>' + (p.bk.auto ? '<p class="muted" style="font-size:12px;margin:8px 0 0">Ativo. Última gravação automática: ' + (p.bk.lastAuto ? new Date(p.bk.lastAuto).toLocaleString('pt-BR') : 'ainda não') + (BKNEED ? '. O navegador pede uma autorização: toque em “Salvar agora”.' : '.') + '</p>' : '') :
+        '<p class="muted" style="font-size:12.5px;margin:0">Este navegador não permite gravar arquivos automaticamente (isso funciona no Chrome e no Edge para computador). Aqui, faça a exportação manual uma vez por semana; o app avisa quando passar disso.</p>') + '</div>' + (b.stale ? bkBanner() : '');
+  }
+  /* ----- página e home ----- */
+  function pagePlus() {
+    var T = TABS(); if (['hoje', 'meta', 'proj', 'erros', 'bkp'].indexOf(T.plus) < 0) T.plus = 'hoje'; plusSync();
+    var body = T.plus === 'hoje' ? bkBanner() + rvBlock() + sugBlock() : T.plus === 'meta' ? goalHTML() : T.plus === 'proj' ? projBlock() : T.plus === 'erros' ? errBlock() : bkBlock();
+    return '<h1>Metas e revisão</h1>' + segHTML('plus', [['hoje', 'Hoje'], ['meta', 'Metas'], ['proj', 'Projeção'], ['erros', 'Erros'], ['bkp', 'Backup']]) + body;
+  }
+  window.__plusHome = function () {
+    plusSync(); var d = rvDue(), g = PL().goal, a = agg(logsIn(weekStart(), today()));
+    var mini = '<div class="panel w"><div class="row" style="justify-content:space-between"><b>Meta da semana</b><span class="muted">' + (a.min / 60).toFixed(1).replace('.', ',') + ' de ' + g.h + ' h · ' + a.q + ' de ' + g.q + ' questões</span></div><div class="bar fo-bar"><i style="width:' + Math.min(100, Math.round(a.min / 60 / g.h * 100)) + '%"></i></div></div>';
+    return bkBanner() + sugBlock() + (d.length ? '<div class="panel w"><h3 style="margin:0 0 10px">Revisões de hoje <span class="muted" style="font-weight:500;font-size:13px">· ' + d.length + '</span></h3>' + d.slice(0, 5).map(rvRow).join('') + (d.length > 5 ? '<button class="btn sm ghost" data-a="nav" data-p="plus">Ver todas (' + d.length + ')</button>' : '') + '</div>' : '') + mini + '<div style="height:14px"></div>';
+  };
+  window.__plus = plusSync;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-x]'); if (!b) return;
+    var x = b.dataset.x, p = PL(), id = b.dataset.id;
+    if (x === 'rvdone') { p.rv.forEach(function (r) { if (r.id === id) r.done = Date.now(); }); save(); setTimeout(render, 220); }
+    else if (x === 'resched') { confirmBox('Redistribuir atrasados?', 'Os ' + overdue().length + ' tópicos atrasados serão movidos para os próximos dias. Você poderá desfazer depois.', 'doResched', ''); }
+    else if (x === 'unresched') { unresched(); render(); toast('Datas restauradas.'); }
+    else if (x === 'erradd') {
+      var s = $('#pe-s').value, t = $('#pe-t').value.trim(), w = $('#pe-w').value, n = $('#pe-n').value.trim(); if (!t && !n) { toast('Escreva o assunto ou uma anotação.'); return; }
+      var er = { id: uid('e'), date: today(), subj: s, topic: t, why: w, note: n }; p.errs.push(er); scheduleRv('err', er.id, s, (t || 'Erro') + (n ? ' — ' + n : ''), today(), true); save(); render(); toast('Erro salvo. Revisões em 1, 7 e 30 dias.');
+    }
+    else if (x === 'errrev') {
+      var it = errItems().filter(function (y) { return y.key === id; })[0]; if (!it) return;
+      scheduleRv('err', id, it.subj, (it.topic || 'Questão errada') + (it.note ? ' — ' + it.note.slice(0, 80) : ''), today(), true); save(); render(); toast('Revisões agendadas.');
+    }
+    else if (x === 'errdel') { p.errs = p.errs.filter(function (y) { return y.id !== id; }); p.rv = p.rv.filter(function (r) { return r.ref !== id; }); save(); render(); }
+    else if (x === 'bkchoose') {
+      window.showSaveFilePicker({ suggestedName: 'estudos-backup.json', types: [{ description: 'Backup ESTUDOS', accept: { 'application/json': ['.json'] } }] }).then(function (h) {
+        return idb('readwrite', function (s) { return s.put(h, 'file'); }).then(function () { p.bk.auto = true; return bkWrite(h); });
+      }).then(function () { render(); toast('Backup automático ativado.'); }).catch(function () {});
+    }
+    else if (x === 'bkrun') { bkAuto(true); setTimeout(render, 400); }
+    else if (x === 'bkoff') { p.bk.auto = false; save(); render(); }
+  });
+  document.addEventListener('change', function (e) {
+    var b = e.target.closest && e.target.closest('[data-xc]'); if (!b) return; var p = PL();
+    if (b.dataset.xc === 'goal') {
+      p.goal.h = Math.min(100, Math.max(1, +$('#pl-gh').value || 10)); p.goal.q = Math.min(2000, Math.max(0, +$('#pl-gq').value || 0)); save();
+      var box = $('#pl-goal'); if (box) { var tmp = document.createElement('div'); tmp.innerHTML = goalHTML(); box.replaceWith(tmp.firstChild); }
+    } else if (b.dataset.xc === 'errwhy') {
+      if (b.dataset.src === 'q') p.why[b.dataset.id] = b.value; else p.errs.forEach(function (y) { if (y.id === b.dataset.id) y.why = b.value; }); save();
+    }
+  });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') bkAuto(false); });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  setTimeout(function () { bkAuto(false); }, 3000);
 
   /* ---------- questões (ENEM via api.enem.dev + meu banco AOCP) e indicadores ---------- */
   var ENEMD = { LP: 'linguagens', HP: 'ciencias-humanas', DH: 'ciencias-humanas', RL: 'matematica' };
@@ -5214,7 +5440,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   });
 
 
-  var LUCIDE = {"house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />", "square-kanban": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M8 7v7\" /><path d=\"M12 7v4\" /><path d=\"M16 7v9\" />", "repeat": "<path d=\"m17 2 4 4-4 4\" /><path d=\"M3 11v-1a4 4 0 0 1 4-4h14\" /><path d=\"m7 22-4-4 4-4\" /><path d=\"M21 13v1a4 4 0 0 1-4 4H3\" />", "book-open": "<path d=\"M12 5v16\" /><path d=\"M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z\" />", "chart-pie": "<path d=\"M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z\" /><path d=\"M21.21 15.89A10 10 0 1 1 8 2.83\" />", "timer": "<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\" /><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\" /><circle cx=\"12\" cy=\"14\" r=\"8\" />", "list-checks": "<path d=\"M13 5h8\" /><path d=\"M13 12h8\" /><path d=\"M13 19h8\" /><path d=\"m3 17 2 2 4-4\" /><path d=\"m3 7 2 2 4-4\" />", "clipboard-check": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /><path d=\"m9 14 2 2 4-4\" />", "pen-line": "<path d=\"M13 21h8\" /><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" />", "gallery-horizontal-end": "<path d=\"M2 7v10\" /><path d=\"M6 5v14\" /><rect width=\"12\" height=\"18\" x=\"10\" y=\"3\" rx=\"2\" />", "layers": "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" /><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" /><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />", "palette": "<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\" /><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\" /><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\" /><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\" /><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />", "download": "<path d=\"M12 15V3\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /><path d=\"m7 10 5 5 5-5\" />", "upload": "<path d=\"M12 3v12\" /><path d=\"m17 8-5-5-5 5\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />", "rotate-ccw": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /><path d=\"M3 3v5h5\" />", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 6v6l4 2\" />", "trending-up": "<path d=\"M16 7h6v6\" /><path d=\"m22 7-8.5 8.5-5-5L2 17\" />", "file-text": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /><path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /><path d=\"M10 9H8\" /><path d=\"M16 13H8\" /><path d=\"M16 17H8\" />", "target": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><circle cx=\"12\" cy=\"12\" r=\"6\" /><circle cx=\"12\" cy=\"12\" r=\"2\" />", "calendar-days": "<path d=\"M8 2v3\" /><path d=\"M16 2v3\" /><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /><path d=\"M3 9h18\" /><path d=\"M8 13h.01\" /><path d=\"M12 13h.01\" /><path d=\"M16 13h.01\" /><path d=\"M8 17h.01\" /><path d=\"M12 17h.01\" /><path d=\"M16 17h.01\" />", "chevron-right": "<path d=\"m9 18 6-6-6-6\" />", "trophy": "<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\" /><path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\" /><path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\" /><path d=\"M4 22h16\" /><path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\" /><path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\" />", "medal": "<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\" /><path d=\"M11 12 5.12 2.2\" /><path d=\"m13 12 5.88-9.8\" /><path d=\"M8 7h8\" /><circle cx=\"12\" cy=\"17\" r=\"5\" /><path d=\"M12 18v-2h-.5\" />", "flame": "<path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\" />", "book-open-check": "<path d=\"M12 5v16\" /><path d=\"m16 12 2 2 4-4\" /><path d=\"M22 6V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2h4.001A2 2 0 0022 17v-1.344\" />", "award": "<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\" /><circle cx=\"12\" cy=\"8\" r=\"6\" />", "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\" />", "sunrise": "<path d=\"M12 3v6\" /><path d=\"M16 17a4 4 0 00-8 0\" /><path d=\"m19.07 9.93-1.41 1.41\" /><path d=\"M2 17h2\" /><path d=\"M20 17h2\" /><path d=\"M22 21H2\" /><path d=\"m4.93 9.93 1.41 1.41\" /><path d=\"m9 6 3-3 3 3\" />", "zap": "<path d=\"M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z\" />", "crown": "<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\" /><path d=\"M5 21h14\" />", "graduation-cap": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" /><path d=\"M22 10v6\" /><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" />", "headphones": "<path d=\"M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />", "chevron-down": "<path d=\"m6 9 6 6 6-6\" />", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\" /><path d=\"M12 2v2\" /><path d=\"M12 20v2\" /><path d=\"m4.93 4.93 1.41 1.41\" /><path d=\"m17.66 17.66 1.41 1.41\" /><path d=\"M2 12h2\" /><path d=\"M20 12h2\" /><path d=\"m6.34 17.66-1.41 1.41\" /><path d=\"m19.07 4.93-1.41 1.41\" />", "moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "play": "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />", "pause": "<rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\" /><rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\" />", "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />", "maximize-2": "<path d=\"M15 3h6v6\" /><path d=\"m21 3-7 7\" /><path d=\"m3 21 7-7\" /><path d=\"M9 21H3v-6\" />", "minimize-2": "<path d=\"m14 10 7-7\" /><path d=\"M20 10h-6V4\" /><path d=\"m3 21 7-7\" /><path d=\"M4 14h6v6\" />", "music": "<path d=\"M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19\" /><circle cx=\"18\" cy=\"16\" r=\"3\" /><circle cx=\"6\" cy=\"19\" r=\"3\" />", "coffee": "<path d=\"M10 2v2\" /><path d=\"M14 2v2\" /><path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\" /><path d=\"M6 2v2\" />", "sparkles": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /><path d=\"M20 2v4\" /><path d=\"M22 4h-4\" /><circle cx=\"4\" cy=\"20\" r=\"2\" />", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /><path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />", "external-link": "<path d=\"M15 3h6v6\" /><path d=\"M10 14 21 3\" /><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\" />", "eye-off": "<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\" /><path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\" /><path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\" /><path d=\"m2 2 20 20\" />", "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />", "trees": "<path d=\"M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z\" /><path d=\"M7 16v6\" /><path d=\"M13 19v3\" /><path d=\"M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5\" />", "moon-star": "<path d=\"M18 5h4\" /><path d=\"M20 3v4\" /><path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "lamp-desk": "<path d=\"M10.293 2.293a1 1 0 0 1 1.414 0l2.5 2.5 5.994 1.227a1 1 0 0 1 .506 1.687l-7 7a1 1 0 0 1-1.687-.506l-1.227-5.994-2.5-2.5a1 1 0 0 1 0-1.414z\" /><path d=\"m14.207 4.793-3.414 3.414\" /><path d=\"M3 20a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z\" /><path d=\"m9.086 6.5-4.793 4.793a1 1 0 0 0-.18 1.17L7 18\" />", "library": "<path d=\"m16 6 4 14\" /><path d=\"M12 6v14\" /><path d=\"M8 8v12\" /><path d=\"M4 4v16\" />", "settings-2": "<path d=\"M14 17H5\" /><path d=\"M19 7h-9\" /><circle cx=\"17\" cy=\"17\" r=\"3\" /><circle cx=\"7\" cy=\"7\" r=\"3\" />", "history": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /><path d=\"M3 3v5h5\" /><path d=\"M12 7v5l4 2\" />"}; /* ícones Lucide (licença ISC) */
+  var LUCIDE = {"house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />", "square-kanban": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M8 7v7\" /><path d=\"M12 7v4\" /><path d=\"M16 7v9\" />", "repeat": "<path d=\"m17 2 4 4-4 4\" /><path d=\"M3 11v-1a4 4 0 0 1 4-4h14\" /><path d=\"m7 22-4-4 4-4\" /><path d=\"M21 13v1a4 4 0 0 1-4 4H3\" />", "book-open": "<path d=\"M12 5v16\" /><path d=\"M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z\" />", "chart-pie": "<path d=\"M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z\" /><path d=\"M21.21 15.89A10 10 0 1 1 8 2.83\" />", "timer": "<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\" /><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\" /><circle cx=\"12\" cy=\"14\" r=\"8\" />", "list-checks": "<path d=\"M13 5h8\" /><path d=\"M13 12h8\" /><path d=\"M13 19h8\" /><path d=\"m3 17 2 2 4-4\" /><path d=\"m3 7 2 2 4-4\" />", "clipboard-check": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /><path d=\"m9 14 2 2 4-4\" />", "pen-line": "<path d=\"M13 21h8\" /><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" />", "gallery-horizontal-end": "<path d=\"M2 7v10\" /><path d=\"M6 5v14\" /><rect width=\"12\" height=\"18\" x=\"10\" y=\"3\" rx=\"2\" />", "layers": "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" /><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" /><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />", "palette": "<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z\" /><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\" /><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\" /><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\" /><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />", "download": "<path d=\"M12 15V3\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /><path d=\"m7 10 5 5 5-5\" />", "upload": "<path d=\"M12 3v12\" /><path d=\"m17 8-5-5-5 5\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />", "rotate-ccw": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /><path d=\"M3 3v5h5\" />", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 6v6l4 2\" />", "trending-up": "<path d=\"M16 7h6v6\" /><path d=\"m22 7-8.5 8.5-5-5L2 17\" />", "file-text": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /><path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /><path d=\"M10 9H8\" /><path d=\"M16 13H8\" /><path d=\"M16 17H8\" />", "target": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><circle cx=\"12\" cy=\"12\" r=\"6\" /><circle cx=\"12\" cy=\"12\" r=\"2\" />", "calendar-days": "<path d=\"M8 2v3\" /><path d=\"M16 2v3\" /><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /><path d=\"M3 9h18\" /><path d=\"M8 13h.01\" /><path d=\"M12 13h.01\" /><path d=\"M16 13h.01\" /><path d=\"M8 17h.01\" /><path d=\"M12 17h.01\" /><path d=\"M16 17h.01\" />", "chevron-right": "<path d=\"m9 18 6-6-6-6\" />", "trophy": "<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\" /><path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\" /><path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\" /><path d=\"M4 22h16\" /><path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\" /><path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\" />", "medal": "<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\" /><path d=\"M11 12 5.12 2.2\" /><path d=\"m13 12 5.88-9.8\" /><path d=\"M8 7h8\" /><circle cx=\"12\" cy=\"17\" r=\"5\" /><path d=\"M12 18v-2h-.5\" />", "flame": "<path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\" />", "book-open-check": "<path d=\"M12 5v16\" /><path d=\"m16 12 2 2 4-4\" /><path d=\"M22 6V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2h4.001A2 2 0 0022 17v-1.344\" />", "award": "<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\" /><circle cx=\"12\" cy=\"8\" r=\"6\" />", "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\" />", "sunrise": "<path d=\"M12 3v6\" /><path d=\"M16 17a4 4 0 00-8 0\" /><path d=\"m19.07 9.93-1.41 1.41\" /><path d=\"M2 17h2\" /><path d=\"M20 17h2\" /><path d=\"M22 21H2\" /><path d=\"m4.93 9.93 1.41 1.41\" /><path d=\"m9 6 3-3 3 3\" />", "zap": "<path d=\"M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z\" />", "crown": "<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\" /><path d=\"M5 21h14\" />", "graduation-cap": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" /><path d=\"M22 10v6\" /><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" />", "headphones": "<path d=\"M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />", "chevron-down": "<path d=\"m6 9 6 6 6-6\" />", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\" /><path d=\"M12 2v2\" /><path d=\"M12 20v2\" /><path d=\"m4.93 4.93 1.41 1.41\" /><path d=\"m17.66 17.66 1.41 1.41\" /><path d=\"M2 12h2\" /><path d=\"M20 12h2\" /><path d=\"m6.34 17.66-1.41 1.41\" /><path d=\"m19.07 4.93-1.41 1.41\" />", "moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "play": "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />", "pause": "<rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\" /><rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\" />", "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />", "maximize-2": "<path d=\"M15 3h6v6\" /><path d=\"m21 3-7 7\" /><path d=\"m3 21 7-7\" /><path d=\"M9 21H3v-6\" />", "minimize-2": "<path d=\"m14 10 7-7\" /><path d=\"M20 10h-6V4\" /><path d=\"m3 21 7-7\" /><path d=\"M4 14h6v6\" />", "music": "<path d=\"M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19\" /><circle cx=\"18\" cy=\"16\" r=\"3\" /><circle cx=\"6\" cy=\"19\" r=\"3\" />", "coffee": "<path d=\"M10 2v2\" /><path d=\"M14 2v2\" /><path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\" /><path d=\"M6 2v2\" />", "sparkles": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /><path d=\"M20 2v4\" /><path d=\"M22 4h-4\" /><circle cx=\"4\" cy=\"20\" r=\"2\" />", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /><path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />", "external-link": "<path d=\"M15 3h6v6\" /><path d=\"M10 14 21 3\" /><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\" />", "eye-off": "<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\" /><path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\" /><path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\" /><path d=\"m2 2 20 20\" />", "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />", "trees": "<path d=\"M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z\" /><path d=\"M7 16v6\" /><path d=\"M13 19v3\" /><path d=\"M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5\" />", "moon-star": "<path d=\"M18 5h4\" /><path d=\"M20 3v4\" /><path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "lamp-desk": "<path d=\"M10.293 2.293a1 1 0 0 1 1.414 0l2.5 2.5 5.994 1.227a1 1 0 0 1 .506 1.687l-7 7a1 1 0 0 1-1.687-.506l-1.227-5.994-2.5-2.5a1 1 0 0 1 0-1.414z\" /><path d=\"m14.207 4.793-3.414 3.414\" /><path d=\"M3 20a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z\" /><path d=\"m9.086 6.5-4.793 4.793a1 1 0 0 0-.18 1.17L7 18\" />", "library": "<path d=\"m16 6 4 14\" /><path d=\"M12 6v14\" /><path d=\"M8 8v12\" /><path d=\"M4 4v16\" />", "settings-2": "<path d=\"M14 17H5\" /><path d=\"M19 7h-9\" /><circle cx=\"17\" cy=\"17\" r=\"3\" /><circle cx=\"7\" cy=\"7\" r=\"3\" />", "history": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /><path d=\"M3 3v5h5\" /><path d=\"M12 7v5l4 2\" />", "shield": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\" />"}; /* ícones Lucide (licença ISC) */
   /* =====================================================================
      TEMA ÓRBITA: barra lateral, cabeçalho, painel direito e movimento.
      Só roda quando o tema está ativo; nos outros, tudo volta ao original.
@@ -5224,10 +5450,10 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     home: 'Seu dia de estudo em um só lugar.', plan: 'Organize os tópicos da semana.', cycles: 'Acompanhe o rodízio de disciplinas.',
     subjects: 'Assuntos, incidência e progresso por matéria.', ind: 'Evolução de horas, acertos e notas.', timer: 'Cronometre e registre suas sessões.',
     qs: 'Busque, responda e descubra os pontos fracos.', sim: 'Provas do ENEM com acertos por área e TRI.', red: 'Escreva e corrija quando quiser.',
-    cards: 'Repetição espaçada para não esquecer.', mat: 'Revisão das unidades frágeis.'
+    plus: 'Revisões, metas, projeção e backup.', cards: 'Repetição espaçada para não esquecer.', mat: 'Revisão das unidades frágeis.'
   };
-  var OCRUMB = { ind: { painel: 'Visão geral', stats: 'Números', sim: 'Simulados', red: 'Redações' }, timer: { cron: 'Cronômetro', sess: 'Sessões', conq: 'Conquistas', dia: 'Por dia', reg: 'Registros' } };
-  var ONAV = { home: 'house', plan: 'square-kanban', cycles: 'repeat', subjects: 'book-open', ind: 'chart-pie', timer: 'timer', qs: 'list-checks', sim: 'clipboard-check', red: 'pen-line', cards: 'gallery-horizontal-end', mat: 'layers' };
+  var OCRUMB = { ind: { painel: 'Visão geral', stats: 'Números', sim: 'Simulados', red: 'Redações' }, plus: { hoje: 'Hoje', meta: 'Metas', proj: 'Projeção', erros: 'Erros', bkp: 'Backup' }, timer: { cron: 'Cronômetro', sess: 'Sessões', conq: 'Conquistas', dia: 'Por dia', reg: 'Registros' } };
+  var ONAV = { home: 'house', plan: 'square-kanban', cycles: 'repeat', subjects: 'book-open', ind: 'chart-pie', timer: 'timer', qs: 'list-checks', sim: 'clipboard-check', red: 'pen-line', cards: 'gallery-horizontal-end', mat: 'layers', plus: 'target' };
   function oi(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (LUCIDE[n] || '') + '</svg>'; }
   function oCalm() { return calm(); }
 
