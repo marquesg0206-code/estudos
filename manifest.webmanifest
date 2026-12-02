@@ -1,22 +1,52 @@
 {
   "id": "./",
-  "name": "Estudos · Soldado PE",
-  "short_name": "Estudos",
-  "description": "Planejador de estudos para o concurso de Soldado PE: plano semanal, foco, questões, simulados, redações e flashcards.",
+  "name": "ESTUDOS",
+  "short_name": "ESTUDOS",
+  "description": "ESTUDOS: plataforma pessoal de organização, planejamento e acompanhamento da aprendizagem: plano, foco, questões, simulados, redações e flashcards.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#080E20",
   "theme_color": "#080E20",
-  "categories": ["education", "productivity"],
+  "categories": [
+    "education",
+    "productivity"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "screenshots": [
-    { "src": "screenshots/computador.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "Início no computador" },
-    { "src": "screenshots/celular.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Início no celular" }
+    {
+      "src": "screenshots/computador.png",
+      "sizes": "1440x900",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Início no computador"
+    },
+    {
+      "src": "screenshots/celular.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Início no celular"
+    }
   ]
 }
