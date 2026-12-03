@@ -1465,6 +1465,8 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
 @keyframes scSteam{0%{transform:translateY(0);opacity:0}30%{opacity:.8}100%{transform:translateY(-60px) scaleX(2);opacity:0}}
 @keyframes scAur{from{transform:translateX(-6%) skewX(-6deg)}to{transform:translateX(6%) skewX(6deg)}}
 @keyframes scBeam{0%{transform:rotate(-25deg) scaleX(1)}50%{transform:rotate(25deg) scaleX(.4)}100%{transform:rotate(-25deg) scaleX(1)}}
+.pl-ic{display:inline-flex;vertical-align:-3px;margin-right:4px}
+.pl-ic svg,.panel.w>.row>span>svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -3416,7 +3418,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   function finalBlock() {
     var dl = dayDiff(S.exam, today()), h = P.addDays(S.exam, -42);
     if (dl < 0) return '';
-    if (dl > 42) return '<div class="panel w"><div class="row" style="justify-content:space-between"><span>' + oi('target') + ' A reta final (últimas 6 semanas) começa em ' + dmy(h) + ', daqui a ' + (dl - 42) + ' dias.</span></div></div>';
+    if (dl > 42) return '<div class="panel w"><div class="row" style="justify-content:space-between"><span><span class="pl-ic">' + oi('target') + '</span> A reta final (últimas 6 semanas) começa em ' + dmy(h) + ', daqui a ' + (dl - 42) + ' dias.</span></div></div>';
     var weak = S.topics.map(function (t) { return [t, topicState(t)]; }).filter(function (x) { return x[1].s === 1 || x[1].s === 3 || x[1].s === 2; }).sort(function (a, b) { return a[1].s === 1 ? -1 : (b[1].s === 1 ? 1 : (a[1].acc == null ? 100 : a[1].acc) - (b[1].acc == null ? 100 : b[1].acc)); }).slice(0, 5);
     var pr = (PL().prova || {}).hist || [], lastP = pr.length ? pr[pr.length - 1].date : null, wk = Math.ceil(dl / 7);
     return '<div class="panel w pl-warn"><h3 style="margin:0 0 6px">Reta final · faltam ' + dl + ' dias</h3><p style="margin:0 0 8px">Foco nas últimas ' + wk + ' semana' + (wk > 1 ? 's' : '') + ': cerca de metade do tempo em revisão e erros, pelo menos 1 simulado por semana, e nenhum conteúdo novo que não seja de incidência alta.</p><p class="muted" style="font-size:12.5px;margin:0 0 8px">Último simulado: ' + (lastP ? dmy(lastP) : 'nenhum ainda') + '</p>' +
