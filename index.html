@@ -60,43 +60,73 @@
      O resto (bordas, vidro, estados, gráficos) é derivado em derive().        */
   var FAMILIES = {
     midnight: {
-      name: 'Midnight Blue', shell: 'orbita', kind: 'new',
-      desc: 'Azul-marinho profundo, vidro escuro e luz azul discreta.',
-      dark:  { bg: '#080E20', bg2: '#101A35', card: '#182446', ink: '#F4F6FF', muted: '#9AA8C7', ac: '#315CFF', acT: '#86A9FF', glow: ['#315CFF', '#2742BE', '#86A9FF'] },
+      name: 'Midnight Blue', cat: 'tec', shell: 'orbita', kind: 'new',
+      desc: 'Azul-marinho profundo com detalhes azul-elétrico.',
+      dark:  { bg: '#070D22', bg2: '#0F1A38', card: '#172548', ink: '#F4F6FF', muted: '#9AA8C7', ac: '#315CFF', acT: '#86A9FF', glow: ['#315CFF', '#2742BE', '#86A9FF'] },
       light: { bg: '#E8ECF8', bg2: '#F4F6FF', card: '#FFFFFF', ink: '#101A35', muted: '#4C5A7C', ac: '#315CFF', acT: '#2448DB', glow: ['#527BFF', '#86A9FF', '#9DB7FF'] }
     },
     obsidian: {
-      name: 'Obsidian', shell: 'orbita', kind: 'new',
+      name: 'Obsidian', cat: 'tec', r: '14px', shell: 'orbita', kind: 'new',
       desc: 'Grafite, preto e cinza. Minimalista, sem cor de sobra.',
       dark:  { bg: '#09090B', bg2: '#131316', card: '#1B1B1F', ink: '#F2F2F3', muted: '#A1A1AA', ac: '#D4D4D8', acT: '#D4D4D8', glow: ['#6B6B75', '#3A3A42', '#A1A1AA'] },
       light: { bg: '#E9E9EB', bg2: '#F6F6F7', card: '#FFFFFF', ink: '#141416', muted: '#55555C', ac: '#27272A', acT: '#27272A', glow: ['#A1A1AA', '#C4C4CA', '#D4D4D8'] }
     },
     arctic: {
-      name: 'Arctic', shell: 'orbita', kind: 'new',
+      name: 'Arctic', cat: 'tec', shell: 'orbita', kind: 'new',
       desc: 'Branco, cinza frio e azul-claro. Limpo e arejado.',
       dark:  { bg: '#0A1620', bg2: '#11222F', card: '#17303F', ink: '#EAF4FB', muted: '#93AABD', ac: '#5BB6F0', acT: '#7CC8F5', glow: ['#3C9BD8', '#2A6F99', '#8FD0F7'] },
       light: { bg: '#E7EFF6', bg2: '#F6FAFD', card: '#FFFFFF', ink: '#0F2133', muted: '#4A6178', ac: '#1D78BC', acT: '#176AA8', glow: ['#7CC0EE', '#A9D8F5', '#C9E6F8'] }
     },
     ivory: {
-      name: 'Ivory & Sand', shell: 'orbita', kind: 'new', serif: true,
+      name: 'Ivory & Sand', cat: 'ele', shell: 'orbita', kind: 'new', serif: true,
       desc: 'Creme, bege, areia e marrom. Editorial e acolhedor.',
       dark:  { bg: '#1B1612', bg2: '#251E18', card: '#2E261E', ink: '#F3EADB', muted: '#B5A68F', ac: '#C99A5B', acT: '#DDB27A', glow: ['#B7813F', '#7A5428', '#E2BC86'] },
       light: { bg: '#EFE5D3', bg2: '#FAF5EA', card: '#FFFDF7', ink: '#2E2419', muted: '#66563F', ac: '#8A5A2B', acT: '#7A4D22', glow: ['#D9B77E', '#E8CFA2', '#F0DDBA'] }
     },
+    deepocean: {
+      name: 'Deep Ocean', shell: 'orbita', kind: 'new', cat: 'tec',
+      desc: 'Azul-petróleo e turquesa. Profundidade aquática.',
+      dark:  { bg: '#101F28', bg2: '#152C37', card: '#153B46', ink: '#E8F6F7', muted: '#97B8BE', ac: '#147C83', acT: '#50C6C0', glow: ['#147C83', '#0E5560', '#50C6C0'] },
+      light: { bg: '#E0EDEF', bg2: '#F1F8F9', card: '#FFFFFF', ink: '#0E2830', muted: '#40606A', ac: '#0F7078', acT: '#0B6068', glow: ['#6CC5C4', '#9ADCDA', '#BFE8E6'] }
+    },
+    nebula: {
+      name: 'Nebula', shell: 'orbita', kind: 'new', cat: 'tec',
+      desc: 'Índigo e violeta cósmico, com brilho discreto.',
+      dark:  { bg: '#17152D', bg2: '#1F1C3D', card: '#29244D', ink: '#F1EEFF', muted: '#B3ACD8', ac: '#5746A0', acT: '#A58EF2', glow: ['#5746A0', '#3A2F82', '#9276E8'] },
+      light: { bg: '#E8E6F6', bg2: '#F5F4FC', card: '#FFFFFF', ink: '#1A1738', muted: '#4E497A', ac: '#5746A0', acT: '#4B3A95', glow: ['#9276E8', '#B6A5F3', '#D3C9F8'] }
+    },
+    copper: {
+      name: 'Copper', shell: 'orbita', kind: 'new', cat: 'nat', r: '16px',
+      desc: 'Cobre, terracota e bronze. Quente e metálico.',
+      dark:  { bg: '#241A17', bg2: '#33241E', card: '#503126', ink: '#F7EBE1', muted: '#C9AD9C', ac: '#A65D3E', acT: '#E3AC7C', glow: ['#A65D3E', '#74391F', '#D99A69'] },
+      light: { bg: '#F0E1D6', bg2: '#FAF0E8', card: '#FFFBF7', ink: '#2E1A12', muted: '#6A4A3B', ac: '#9A532F', acT: '#8A4627', glow: ['#D99A69', '#E8BE98', '#F0D2B8'] }
+    },
+    bordeaux: {
+      name: 'Bordeaux', shell: 'orbita', kind: 'new', cat: 'ele',
+      desc: 'Vinho, bordô e rosé queimado. Elegante e marcante.',
+      dark:  { bg: '#25171C', bg2: '#321F27', card: '#48232F', ink: '#F8EDEF', muted: '#CDADB5', ac: '#843D50', acT: '#E09BAA', glow: ['#843D50', '#5C2433', '#C77A89'] },
+      light: { bg: '#F1E3E6', bg2: '#FAF1F3', card: '#FFFFFF', ink: '#2B141B', muted: '#6B4551', ac: '#843D50', acT: '#7A3446', glow: ['#C77A89', '#DDA5B0', '#E9C4CB'] }
+    },
+    sakura: {
+      name: 'Sakura', shell: 'orbita', kind: 'new', cat: 'ele', r: '24px',
+      desc: 'Rosa antigo, creme e cerejeira. Delicado e acolhedor.',
+      dark:  { bg: '#1F1519', bg2: '#2B1D23', card: '#3B2830', ink: '#F9EEF0', muted: '#C8AAB2', ac: '#C88796', acT: '#E8AEBB', glow: ['#C88796', '#8E4C5F', '#E8CDCF'] },
+      light: { bg: '#F3E8E8', bg2: '#FBF4F3', card: '#FFFAF9', ink: '#2F1D23', muted: '#6C4F58', ac: '#A85D75', acT: '#8F4A60', glow: ['#C88796', '#E8CDCF', '#F0DADB'] }
+    },
     forest: {
-      name: 'Forest', shell: 'orbita', kind: 'new',
+      name: 'Forest', cat: 'nat', r: '22px', shell: 'orbita', kind: 'new',
       desc: 'Verde-musgo, esmeralda e tons naturais.',
       dark:  { bg: '#07130E', bg2: '#0E2018', card: '#153024', ink: '#EAF5EE', muted: '#9BB5A5', ac: '#2FBF8A', acT: '#5FDDAA', glow: ['#1E9E6E', '#14664A', '#6FE0B3'] },
       light: { bg: '#E4EDE4', bg2: '#F3F8F2', card: '#FFFFFF', ink: '#12281D', muted: '#456154', ac: '#1E7B54', acT: '#176846', glow: ['#7CC9A2', '#A6DDBF', '#C6EBD6'] }
     },
     lavender: {
-      name: 'Lavender', shell: 'orbita', kind: 'new',
+      name: 'Lavender', cat: 'ele', shell: 'orbita', kind: 'new',
       desc: 'Lavanda, lilás e roxo suave. Calmo e criativo.',
       dark:  { bg: '#110D21', bg2: '#1A1432', card: '#251E44', ink: '#F3F0FF', muted: '#AEA5CC', ac: '#8F6CF0', acT: '#BCA6FF', glow: ['#7C5CE6', '#4F3AA8', '#B7A0FF'] },
       light: { bg: '#ECE7F7', bg2: '#F8F5FE', card: '#FFFFFF', ink: '#231B3D', muted: '#5A507D', ac: '#6B46D9', acT: '#5A38C4', glow: ['#B7A0F2', '#CFBEF7', '#E0D4FA'] }
     },
     /* clássicos: temas anteriores, mantidos como estavam (layout e CSS próprios) */
-    grafite: { name: 'Grafite', shell: 'grafite', kind: 'classic', desc: 'Cinza neutro com azul discreto. O mais sóbrio.', tc: { light: '#F1F2F3', dark: '#15181B' } },
+    grafite: { name: 'Grafite', shell: 'grafite', kind: 'classic', cat: 'cls', desc: 'Cinza neutro com azul discreto. O mais sóbrio.', tc: { light: '#F1F2F3', dark: '#15181B' } },
   };
 
   var DEFAULT = { v: 1, family: 'midnight', mode: 'auto', accent: '', fx: 'medium', glass: true, surface: 'glass', motion: 'auto', density: 'comfortable' };
@@ -168,7 +198,7 @@
     V['--accent'] = acT; V['--blue'] = ac; V['--blue2'] = ac2; V['--btn'] = ac; V['--btntxt'] = onAc;
     V['--flip1'] = flip1; V['--flip2'] = flip2; V['--fliptxt'] = darkS.ink; V['--flipshadow'] = d ? 'rgba(0,0,0,.4)' : rgba(ink, .2);
     V['--red'] = red; V['--yellow'] = yellow; V['--green'] = green;
-    V['--r'] = '20px'; V['--field'] = field; V['--modal'] = modal; V['--hole'] = d ? mix(card, bg, .15) : mix(bg2, bg, .4);
+    V['--r'] = F.r || '20px'; V['--field'] = field; V['--modal'] = modal; V['--hole'] = d ? mix(card, bg, .15) : mix(bg2, bg, .4);
     V['--ttxt'] = ink; V['--tpill'] = rgba(acT, d ? .16 : .11);
     V['--t1'] = 'linear-gradient(145deg,' + rgba(ac, d ? .34 : .22) + ',' + (d ? cardC : '#FFFFFF') + ' ' + (d ? 62 : 66) + '%)';
     V['--t2'] = cardC; V['--t3'] = cardC; V['--t4'] = cardC;
@@ -183,7 +213,7 @@
     V['--fx'] = String(FX[look.fx]);
     /* estados e gráficos */
     /* séries de gráficos: categorias fixas (não mudam com a família, para não confundir áreas) */
-    var SER = d ? ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'] : ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'];
+    var SER = d ? ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'] : ['#2570CC', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'];
     SER.forEach(function (c, i) { V['--s' + (i + 1)] = c; V['--on-s' + (i + 1)] = cr('#FFFFFF', c) >= cr('#0B0F1A', c) ? '#FFFFFF' : '#0B0F1A'; });
     V['--ok-solid'] = '#1B7A55'; V['--warn-solid'] = '#966012';
     V['--bad-solid'] = '#B83250'; V['--on-bad'] = '#FFFFFF';
@@ -254,7 +284,8 @@
   var DS = {
     KEY: KEY, FAMILIES: FAMILIES, DEFAULT: DEFAULT, FX: FX, norm: norm, fromLegacy: fromLegacy, apply: apply, boot: boot, derive: derive,
     resolveMode: resolveMode, audit: audit, contrast: cr, mix: mix, ensure: ensure, validHex: validHex, onSystemChange: null,
-    order: ['midnight', 'obsidian', 'arctic', 'ivory', 'forest', 'lavender', 'grafite']
+    order: ['midnight', 'obsidian', 'arctic', 'deepocean', 'nebula', 'forest', 'copper', 'ivory', 'bordeaux', 'sakura', 'lavender', 'grafite'],
+    CATS: [['tec', 'Tecnológicos'], ['nat', 'Naturais'], ['ele', 'Elegantes'], ['cls', 'Clássicos']]
   };
   window.DS = DS;
   boot();
@@ -1251,6 +1282,38 @@ html[data-family="ivory"][data-skin="orbita"] h1{font-weight:600}
 .ap-min{display:none}
 @media (max-width:699px){.ap-min{display:inline-flex}}
 .ap:focus-visible,.ap button:focus-visible{outline:2px solid var(--ds-focus,var(--ac2));outline-offset:2px}
+
+/* ================= atmosfera por família (sutil, estática, escala com --fx) ================= */
+html[data-skin="orbita"] #orb-bg .frame:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:var(--fx,1)}
+/* Midnight Blue: malha técnica fina */
+html[data-family="midnight"] #orb-bg .frame:after{background-image:linear-gradient(rgba(var(--ac3-rgb),.05) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--ac3-rgb),.05) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:radial-gradient(90% 70% at 100% 0%,#000,transparent 75%);mask-image:radial-gradient(90% 70% at 100% 0%,#000,transparent 75%)}
+/* Obsidian: fosco, sem brilho colorido */
+html[data-family="obsidian"] #orb-bg .frame:before{display:none}
+html[data-family="obsidian"] #orb-bg .glow{opacity:calc(.35 * var(--fx,1))}
+html[data-family="obsidian"] .panel,html[data-family="obsidian"] .tile,html[data-family="obsidian"] .card{box-shadow:none}
+/* Arctic: luz fria vinda de cima */
+html[data-family="arctic"] #orb-bg .frame:after{background:linear-gradient(180deg,rgba(255,255,255,.10),transparent 38%)}
+/* Deep Ocean: profundidade e cáusticas suaves */
+html[data-family="deepocean"] #orb-bg .frame:after{background:radial-gradient(70% 30% at 30% 0%,rgba(var(--glow3),.12),transparent),radial-gradient(50% 24% at 78% 8%,rgba(var(--glow3),.08),transparent),linear-gradient(180deg,transparent 45%,rgba(var(--glow2),.16))}
+html[data-family="deepocean"] .panel,html[data-family="deepocean"] .tile{border-color:rgba(var(--glow3),.16)}
+/* Nebula: campo de estrelas e véu violeta */
+html[data-family="nebula"] #orb-bg .frame:after{background:radial-gradient(1.2px 1.2px at 22px 30px,rgba(255,255,255,.55),transparent),radial-gradient(1px 1px at 90px 80px,rgba(255,255,255,.4),transparent),radial-gradient(1.4px 1.4px at 150px 18px,rgba(190,170,255,.55),transparent),radial-gradient(1px 1px at 60px 130px,rgba(255,255,255,.35),transparent),linear-gradient(135deg,rgba(var(--glow3),.10),transparent 50%,rgba(var(--glow1),.12));background-size:180px 160px,180px 160px,180px 160px,180px 160px,100% 100%}
+html[data-family="nebula"][data-theme="light"] #orb-bg .frame:after{background:linear-gradient(135deg,rgba(var(--glow3),.12),transparent 55%)}
+/* Forest: tons orgânicos */
+html[data-family="forest"] #orb-bg .frame:after{background:radial-gradient(80% 40% at 0% 100%,rgba(var(--glow1),.14),transparent),radial-gradient(50% 30% at 100% 100%,rgba(var(--glow3),.08),transparent)}
+/* Copper: brilho metálico diagonal e bordas quentes */
+html[data-family="copper"] #orb-bg .frame:after{background:linear-gradient(115deg,transparent 38%,rgba(var(--glow3),.08) 50%,transparent 62%)}
+html[data-family="copper"] .panel,html[data-family="copper"] .tile,html[data-family="copper"] .card{border-color:rgba(var(--glow3),.24)}
+/* Ivory & Sand: editorial, bordas de bronze */
+html[data-family="ivory"] .panel,html[data-family="ivory"] .tile,html[data-family="ivory"] .card{border-color:rgba(var(--ac-rgb),.2)}
+/* Bordeaux: veludo, vinheta e bordas rosé */
+html[data-family="bordeaux"] #orb-bg .frame:after{background:radial-gradient(130% 90% at 50% 0%,transparent 55%,rgba(0,0,0,.16))}
+html[data-family="bordeaux"][data-theme="light"] #orb-bg .frame:after{background:radial-gradient(70% 40% at 100% 0%,rgba(var(--glow1),.12),transparent)}
+html[data-family="bordeaux"] .panel,html[data-family="bordeaux"] .tile,html[data-family="bordeaux"] .card{border-color:rgba(var(--glow1),.28)}
+/* Sakura: pétalas difusas nos cantos e cartões macios */
+html[data-family="sakura"] #orb-bg .frame:after{background:radial-gradient(30% 22% at 8% 8%,rgba(var(--glow1),.16),transparent),radial-gradient(26% 20% at 94% 92%,rgba(var(--glow3),.22),transparent),radial-gradient(14% 12% at 70% 10%,rgba(var(--glow1),.10),transparent)}
+/* Lavender: névoa suave */
+html[data-family="lavender"] #orb-bg .frame:after{background:radial-gradient(60% 40% at 0% 0%,rgba(var(--glow3),.12),transparent)}
 
 /* ================= FOCO 2.0 ================= */
 .fo-hero{display:flex;gap:18px;align-items:center;margin-bottom:12px}
@@ -4141,13 +4204,12 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   }
   function apHTML() {
     var L = LOOK(), mode = DS.resolveMode(L);
-    var fams = DS.order.filter(function (i) { return DS.FAMILIES[i].kind === 'new'; }), cls = DS.order.filter(function (i) { return DS.FAMILIES[i].kind === 'classic'; });
+    var grp = function (c) { return DS.order.filter(function (i) { return DS.FAMILIES[i].cat === c[0]; }); };
     return '<div class="ap-h"><div style="flex:1"><h3>Aparência</h3><small>A prévia é imediata. Só vale depois de aplicar.</small></div>' +
       '<button type="button" class="ap-x ap-min" data-ap="min" aria-label="Recolher painel">' + oi('chevron-down') + '</button>' +
       '<button type="button" class="ap-x" data-ap="cancel" aria-label="Cancelar e fechar">' + oi('x') + '</button></div>' +
       '<div class="ap-body">' +
-      '<div class="ap-s"><h4>Família de tema</h4><div class="ap-fams" role="radiogroup" aria-label="Família de tema">' + fams.map(function (i) { return famCard(i, mode); }).join('') + '</div>' +
-      '<p class="ap-sub">Clássicos (temas anteriores)</p><div class="ap-fams" role="radiogroup" aria-label="Temas clássicos">' + cls.map(function (i) { return famCard(i, mode); }).join('') + '</div></div>' +
+      '<div class="ap-s"><h4>Família de tema</h4>' + DS.CATS.map(function (c, n) { return '<p class="ap-sub"' + (n ? '' : ' style="margin-top:0"') + '>' + c[1] + '</p><div class="ap-fams" role="radiogroup" aria-label="' + c[1] + '">' + grp(c).map(function (i) { return famCard(i, mode); }).join('') + '</div>'; }).join('') + '</div>' +
       '<div class="ap-s"><h4>Modo</h4>' + apSeg('mode', [['light', 'Claro'], ['dark', 'Escuro'], ['auto', 'Automático']], L.mode) + '<p class="ap-note" id="ap-modenote"></p></div>' +
       '<div class="ap-s" data-needs="new"><h4>Cor de destaque</h4><div class="ap-acc" id="ap-acc"><button type="button" class="ap-dot theme" data-ap-acc="" aria-label="Cor do tema" title="Cor do tema"></button>' +
       ACCENTS.map(function (c) { return '<button type="button" class="ap-dot" data-ap-acc="' + c + '" style="background:' + c + '" aria-label="Destaque ' + c + '"></button>'; }).join('') +
