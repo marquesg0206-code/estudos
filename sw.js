@@ -1,5 +1,5 @@
 /* App offline: sempre tenta a versão nova na internet; sem conexão, usa a cópia salva. */
-const CACHE = 'estudos-app-v8';
+const CACHE = 'estudos-app-v9';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg', './icons/favicon.ico', './icons/apple-touch-icon.png'];
 const LIBS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 
