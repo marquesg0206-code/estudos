@@ -3603,13 +3603,13 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   function kv(op, key, val) {
     return new Promise(function (ok) {
       try {
-        var r = indexedDB.open('estudos_q', 1); r.onupgradeneeded = function () { r.result.createObjectStore('k'); }; r.onerror = function () { ok(null); };
+        var r = indexedDB.open('estudos_q', 1); r.onblocked = function () { ok(null); }; setTimeout(function () { ok(null); }, 5000); r.onupgradeneeded = function () { r.result.createObjectStore('k'); }; r.onerror = function () { ok(null); };
         r.onsuccess = function () { var s = r.result.transaction('k', op === 'set' ? 'readwrite' : 'readonly').objectStore('k'), q = op === 'set' ? s.put(val, key) : s.get(key); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; };
       } catch (e) { ok(null); }
     });
   }
   async function getJ(u) {
-    for (var i = 0; i < 5; i++) { var r = await fetch(u); if (r.status === 429) { await wait(2500); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+    for (var i = 0; i < 5; i++) { var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 20000); try { var r = await fetch(u, { signal: ctl.signal }); if (r.status === 429) { await wait(2500); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } catch (e) { if (e.name === 'AbortError') throw new Error('tempo limite de resposta excedido'); throw e; } finally { clearTimeout(timer); } }
     throw new Error('limite de acessos da API');
   }
   async function loadEnem(st) {
@@ -3637,7 +3637,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
 
   /* ---- outros bancos: OAB (concurso) e BLUEX (vestibulares USP/Unicamp) via Hugging Face datasets-server ---- */
   var OTH = [['eduagarcia/oab_exams', 'OAB', 'oab'], ['eduagarcia-temp/BLUEX_without_images', 'USP/Unicamp', 'bluex']], ODB = null;
-  var OSUB = { oab: ['DC', 'DA', 'DP', 'DH'], bluex: ['LP', 'HP', 'RL', 'MAT', 'FIS', 'QUI', 'BIO', 'GEO', 'HIS', 'ING'] };
+  var QUESTION_SUBJECTS = { oab: ['DC', 'DA', 'DP', 'DH'], bluex: ['LP', 'HP', 'RL', 'MAT', 'FIS', 'QUI', 'BIO', 'GEO', 'HIS', 'ING'] };
   var OSRE = { LP: /portugu|lingua|linguagem|literat|reda/, HP: /hist|geogr|socio|filos/, RL: /mat|fisic|logic/,
     MAT: /matem|mathem/, FIS: /fisic|physic/, QUI: /quimic|chemis/, BIO: /biolog/, GEO: /geogr/, HIS: /hist/, ING: /ingl|english|estrangeir/ };
   function mapRow(r, ds, i) {
@@ -3719,7 +3719,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
         '<div class="qtx">' + qhtml(it.txt) + '</div>' + (it.intro ? '<div class="qtx"><b>' + qhtml(it.intro) + '</b></div>' : '') + alts + '</div>';
     }).join('');
     var info = QRES.msg ? '<div class="err">' + esc(QRES.msg) + '</div>' : '';
-    var res = QRES.done ? (items || '<div class="empty">Nenhuma questão encontrada para esse assunto' + (ENEMD[q.subj] || XT[q.subj] || OSUB.oab.indexOf(q.subj) >= 0 ? '' : '. Esta disciplina ainda não tem equivalente nos bancos disponíveis') + '.</div>') +
+    var res = QRES.done ? (items || '<div class="empty">Nenhuma questão encontrada para esse assunto' + (ENEMD[q.subj] || XT[q.subj] || QUESTION_SUBJECTS.oab.indexOf(q.subj) >= 0 || QUESTION_SUBJECTS.bluex.indexOf(q.subj) >= 0 ? '' : '. Esta disciplina ainda não tem equivalente nos bancos disponíveis') + '.</div>') +
       (QRES.items.length > QRES.lim ? '<div class="row" style="justify-content:center"><button class="btn ghost" data-q="more">Mostrar mais (' + (QRES.items.length - QRES.lim) + ')</button></div>' : '') : '';
     return '<h1>Questões</h1><div class="panel w"><div class="fgrid"><div style="grid-column:span 2"><label class="f">Disciplina</label><select class="inp" id="q-subj" data-c="lsubj">' + so + '</select></div>' +
       '<div style="grid-column:span 2"><label class="f">Assunto</label><input class="inp" id="q-topic" list="tl" value="' + esc(q.topic) + '" placeholder="Ex.: Pontuação"><datalist id="tl">' + topicOptions(q.subj) + '</datalist></div></div>' +
@@ -3764,6 +3764,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     var b = e.target.closest('[data-q]'); if (!b) return;
     var k = b.dataset.q, id = b.dataset.id;
     if (k === 'search') {
+      if (questionSearchBusy) return;
       S.ui.qs = { subj: $('#q-subj').value, topic: $('#q-topic').value.trim(), e: $('#q-e').checked, o: $('#q-o').checked }; save();
       var st = $('#q-status'); if (st) st.textContent = 'Buscando…'; doSearch(); return;
     } else if (k === 'ans') {
@@ -3849,7 +3850,11 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
       alts: (it.alts || []).map(function (a) { return { l: a.l, t: a.t, f: a.f || '' }; }) };
   }
 
+  var questionSearchBusy = false;
   async function doSearch() {
+    if (questionSearchBusy) return;
+    questionSearchBusy = true;
+    try {
     var q = S.ui.qs, st = function (t) { var e = $('#q-status'); if (e) e.textContent = t; }, pool = [], msg = '', d = ENEMD[q.subj], xs = !!XT[q.subj];
     var terms = norm(q.topic).split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2; }).map(function (w) { return w.slice(0, Math.max(4, w.length - 2)); });
     var kn = knownTopic(q.subj, q.topic);
@@ -3859,10 +3864,10 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
         pool = d ? all.filter(function (x) { return x.disc === d; }) : all.filter(function (x) { return enemFits(x, q.subj); });
       } catch (e) { msg = 'Não consegui acessar o banco do ENEM (' + e.message + '). Confira a internet e tente de novo.'; }
     }
-    if (q.o !== false && (OSUB.oab.indexOf(q.subj) >= 0 || OSUB.bluex.indexOf(q.subj) >= 0)) {
+    if (q.o !== false && (QUESTION_SUBJECTS.oab.indexOf(q.subj) >= 0 || QUESTION_SUBJECTS.bluex.indexOf(q.subj) >= 0)) {
       var o = await loadOther(st); if (o.err) msg += (msg ? ' ' : '') + o.err;
       pool = pool.concat(o.qs.filter(function (x) {
-        return OSUB[x.ds].indexOf(q.subj) >= 0 && (xs ? blueFits(x, q.subj) : (x.ds !== 'bluex' || !x.disc || OSRE[q.subj].test(x.disc)));
+        return (QUESTION_SUBJECTS[x.ds] || []).indexOf(q.subj) >= 0 && (xs ? blueFits(x, q.subj) : (x.ds !== 'bluex' || !x.disc || (OSRE[q.subj] && OSRE[q.subj].test(x.disc))));
       }));
     }
     pool = pool.concat(mine().filter(function (x) { return x.subj === q.subj; }));
@@ -3877,7 +3882,14 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     if (kn ? kn.kw.length : terms.length) res = res.filter(function (r) { return r.s > 0; });
     res.sort(function (a, b) { return b.s - a.s || (a.x.src < b.x.src ? 1 : -1); });
     QRES = { items: res.map(function (r) { return r.x; }), lim: 10, msg: msg, done: true };
-    render();
+    } catch (e) {
+      console.error('Busca de questões:', e);
+      QRES = { items: [], lim: 10, msg: 'Erro na busca de questões: ' + e.message + '. Tente novamente.', done: false };
+    } finally {
+      questionSearchBusy = false;
+      var status = $('#q-status'); if (status) status.textContent = '';
+      render();
+    }
   }
 
   /* ---------- materiais de estudo ---------- */
@@ -5705,7 +5717,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
      Só roda quando o tema está ativo; nos outros, tudo volta ao original.
      ===================================================================== */
   var ORB = { y: null, t0: null, html: '', on: false };
-  var OSUB = {
+  var ORBITA_SUBTITLES = {
     home: 'Seu dia de estudo em um só lugar.', plan: 'Organize os tópicos da semana.', cycles: 'Acompanhe o rodízio de disciplinas.',
     subjects: 'Assuntos, incidência e progresso por matéria.', ind: 'Evolução de horas, acertos e notas.', timer: 'Cronometre e registre suas sessões.',
     qs: 'Busque, responda e descubra os pontos fracos.', sim: 'Provas do ENEM com acertos por área e TRI.', red: 'Escreva e corrija quando quiser.',
@@ -5802,8 +5814,8 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     var html = '<button data-a="nav" data-p="home">ESTUDOS</button>' + sep + (sub ? '<button data-a="nav" data-p="' + p + '">' + name + '</button>' + sep + '<b>' + sub + '</b>' : '<b>' + name + '</b>');
     var cr = $('#orb-crumb'); if (cr.innerHTML !== html) cr.innerHTML = html;
     var h = document.querySelector('#page h1');
-    if (h && OSUB[p] && !(h.nextElementSibling && h.nextElementSibling.className === 'orb-sub')) {
-      var s = document.createElement('p'); s.className = 'orb-sub'; s.textContent = OSUB[p];
+    if (h && ORBITA_SUBTITLES[p] && !(h.nextElementSibling && h.nextElementSibling.className === 'orb-sub')) {
+      var s = document.createElement('p'); s.className = 'orb-sub'; s.textContent = ORBITA_SUBTITLES[p];
       h.classList.add('orb-titled'); h.parentNode.insertBefore(s, h.nextSibling);
     }
   }
