@@ -1,0 +1,25 @@
+.workspace{min-width:0}.ws-controls{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.ws-controls label{flex:1 1 150px}.ws-viewport{height:440px;max-height:65vh;overflow:auto;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:16px;background:color-mix(in srgb,currentColor 3%,transparent)}.ws-viewport svg{display:block;max-width:none}.ws-viewport line{stroke:currentColor;opacity:.25}.ws-viewport text{fill:currentColor;font-size:11px;text-anchor:middle}.ws-viewport g{cursor:pointer}.ws-viewport g:focus circle{stroke:currentColor;stroke-width:3px}.ws-list{max-height:180px;overflow:auto;display:flex;flex-wrap:wrap;gap:4px}.ws-legend{font-size:12px;margin:12px 0}.ws-pdf{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,currentColor 15%,transparent)}.ws-pdf span{flex:1 1 180px}.ws-priority{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.ws-priority>div{padding:12px;border-radius:12px;background:color-mix(in srgb,currentColor 5%,transparent)}.ws-priority b{display:block;font-size:1.4rem}.kn-metrics div,.kn-preview{border-color:color-mix(in srgb,currentColor 18%,transparent)}.ws-minimal .fo-char{display:none}.ws-minimal .fo-ringw{opacity:.7}.ws-minimal .fo-main{gap:8px}.comp-portrait{object-fit:contain}.comp-portrait[data-mood=run]{animation:ws-breathe 5s ease-in-out infinite}@keyframes ws-breathe{50%{transform:scale(1.025)}}@media(prefers-reduced-motion:reduce){.comp-portrait{animation:none!important}}.workspace :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+/* V14.1: composição imersiva independente do indicador de progresso. */
+#focus.fo .fo-main{max-width:680px;gap:6px;padding:76px 24px 30px;scrollbar-width:thin}
+#focus.fo .fo-ringw{width:clamp(120px,32vh,260px);aspect-ratio:1;flex:none;isolation:isolate}
+#focus.fo .fo-ringw::before{content:"";position:absolute;inset:-35%;z-index:-1;background:radial-gradient(ellipse,rgba(var(--ac-rgb),.18),transparent 68%);pointer-events:none}
+#focus.fo .fo-char{width:100%;height:100%;display:grid;place-items:center}
+#focus.fo .fo-char svg{width:100%;height:100%}
+#focus.fo .comp-portrait{display:block;width:100%;height:100%;border-radius:0;object-fit:contain;mask-image:radial-gradient(ellipse 49% 49% at center,#000 58%,rgba(0,0,0,.85) 76%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 49% 49% at center,#000 58%,rgba(0,0,0,.85) 76%,transparent 100%)}
+#focus.fo .fo-phase{margin-top:4px;letter-spacing:.16em;font-size:11px}
+#focus.fo .fo-clock{font-size:clamp(48px,11vh,96px);font-weight:650;margin:0;line-height:1.12}
+#focus.fo .fo-progress{width:min(190px,55%);height:4px;background:var(--line);border-radius:99px;overflow:hidden;margin:4px 0 8px;flex:none}
+#focus.fo .fo-progress[hidden]{display:none}
+#focus.fo .fo-progress span{display:block;height:100%;width:0;background:var(--ac3,var(--accent));border-radius:inherit;transition:width .9s linear}
+#focus.fo .fo-topic{white-space:normal;overflow-wrap:anywhere;margin-top:0}
+#focus.fo .fo-ctl{margin-top:14px;gap:8px}
+#focus.fo .fo-top-r{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#focus.fo.ws-minimal .fo-ringw{display:none}
+#focus.fo.ws-minimal .fo-clock{font-size:clamp(54px,14vh,120px)}
+@media(max-width:480px){#focus.fo .fo-top{padding:10px;align-items:flex-start;gap:6px}#focus.fo .fo-btn{font-size:11px;padding:8px 10px}#focus.fo .fo-main{padding:100px 16px 20px}#focus.fo .fo-ctl .btn{padding:10px 12px}}
+@media(max-height:550px){#focus.fo .fo-ringw{width:clamp(80px,23vh,140px)}#focus.fo .fo-main{padding-top:65px;gap:3px}#focus.fo .fo-clock{font-size:42px}}
+@media(prefers-reduced-motion:reduce){#focus.fo .fo-progress span{transition:none}#focus.fo .comp-portrait{animation:none!important}}
+
+/* Companions: transparent vectors, no portrait mask. */
+.ec-art{display:block;width:100%;height:auto;overflow:visible}.comp-choice .ec-art{aspect-ratio:200/185;object-fit:contain}.ec-celebrate{width:150px;margin:auto}.ec-body,.ec-leaf,.ec-tail,.ec-eyes,.ec-book{transform-box:fill-box;transform-origin:center}.ec-run .ec-body{animation:ec-float 5s ease-in-out infinite}.ec-run .ec-leaf,.ec-run .ec-tail{animation:ec-sway 5s ease-in-out infinite;transform-origin:bottom center}.ec-run .ec-eyes{animation:ec-blink 8s infinite}.ec-done .ec-body{animation:ec-celebrate .65s ease-out both}.ec-run .ec-book{animation:ec-sway 8s ease-in-out infinite}@keyframes ec-float{50%{transform:translateY(-3px)}}@keyframes ec-sway{50%{transform:rotate(4deg)}}@keyframes ec-blink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.15)}}@keyframes ec-celebrate{50%{transform:translateY(-6px)}}.ec-no-motion .ec-art *{animation:none!important}@media(prefers-reduced-motion:reduce){.ec-art *{animation:none!important}}#focus.fo .fo-char .ec-art{width:100%;height:100%;filter:drop-shadow(0 5px 10px #00000018)}
