@@ -104,3 +104,22 @@ html[data-skin="orbita"] .btn:not(:disabled):hover{transform:none;box-shadow:ins
 .sync-value li+li,.sync-value dd+dt{padding-top:8px;margin-top:8px;border-top:1px solid var(--line)}
 .sync-value dt{color:var(--muted);font-size:.9em}
 .sync-compare button{align-self:flex-start}
+
+/* Give navigation and adjacent panels breathing room across themes. */
+#page > .panel + .panel{margin-top:16px}
+#page .sgm.many{display:flex;gap:6px;overflow-x:auto;padding:6px;margin:14px 0 22px;scrollbar-width:thin}
+#page .sgm.many .thumb{display:none}
+#page .sgm.many button{flex:1 0 auto;min-height:44px;padding:8px 13px;white-space:nowrap}
+#page .sgm.many button.on{background:var(--sidehover,var(--card));box-shadow:inset 0 0 0 1px var(--line)}
+#page .panel .row{row-gap:10px}
+html[data-family="mare"] #orb-bg .frame:after{
+ background:radial-gradient(ellipse at 88% 12%,rgba(var(--glow3),.24),transparent 60%),radial-gradient(ellipse at 12% 85%,rgba(var(--glow1),.26),transparent 56%);
+}
+html[data-family="mare"] #orb-bg .stars{display:none}
+html[data-family="mare"] #page h1,html[data-family="mare"] #page .welcome .wn{
+ font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:600;font-size:clamp(2.6rem,5vw,4.6rem);line-height:1.04;letter-spacing:-.035em
+}
+html[data-family="mare"] #page h2{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(1.6rem,3vw,2.15rem);text-transform:none}
+html[data-family="mare"] #page{font-family:"DM Sans",system-ui,sans-serif}
+html[data-family="mare"] #page > .panel.w{padding:clamp(18px,3vw,32px);border-radius:18px}
+html[data-family="mare"] #page > .panel + .panel{margin-top:22px}
