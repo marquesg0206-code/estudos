@@ -18,6 +18,7 @@
 <script src="assets/knowledge.js"></script>
 <link rel="stylesheet" href="assets/workspace.css">
 <script src="assets/workspace.js"></script>
+<script src="assets/sync.js"></script>
 <script src="assets/companions.js"></script>
 <script id="ds-engine">
 /* =========================================================================
@@ -2076,7 +2077,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   function weekOf(d) { return Math.floor(dayDiff(d, P.START) / 7); }
   function dowOf(d) { return ((dayDiff(d, P.START) % 7) + 7) % 7; }
   function curWeek() { var w = weekOf(today()); return Math.min(Math.max(w, 0), P.WEEKS - 1); }
-  function uid(p) { S.seq = (S.seq || 5000) + 1; return p + S.seq; }
+  function uid(p) { S.seq = (S.seq || 5000) + 1; return p + S.seq + '-' + crypto.randomUUID(); }
   function pctOf(q, e) { return q > 0 ? Math.round((q - e) / q * 100) : null; }
   function pcls(p) { return p < 70 ? 'r' : (p <= 80 ? 'y' : 'g'); }
   function pctHtml(p, big) { return p == null ? '<span class="muted">—</span>' : '<span class="pct pctbg ' + pcls(p) + ' ' + pcls(p) + (big ? ' big' : '') + '">' + p + '%</span>'; }
@@ -3350,7 +3351,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   }
   function bkBlock() {
     var p = PL(), b = bkInfo(), when = p.bk.last ? new Date(p.bk.last).toLocaleString('pt-BR') : 'nunca';
-    return '<div class="panel w"><h3 style="margin:0 0 6px">Backup dos dados</h3><p class="muted" style="font-size:12.5px;margin:0 0 10px">Seus dados ficam só neste navegador. Se o cache for limpo ou o navegador reinstalado, eles somem. Último backup: <b>' + when + '</b>.</p><div class="row" style="gap:8px"><button class="btn sm" data-a="export">Exportar agora</button><button class="btn sm ghost" data-a="import">Importar backup</button></div></div>' +
+    return window.EstudosCloud.panel() + '<div class="panel w"><h3 style="margin:0 0 6px">Backup dos dados</h3><p class="muted" style="font-size:12.5px;margin:0 0 10px">Seu progresso também é salvo neste navegador. Se o cache for limpo ou o navegador reinstalado, eles somem. Último backup: <b>' + when + '</b>.</p><div class="row" style="gap:8px"><button class="btn sm" data-a="export">Exportar agora</button><button class="btn sm ghost" data-a="import">Importar backup</button></div></div>' +
       '<div class="panel w"><h3 style="margin:0 0 6px">Backup automático em arquivo</h3>' + (BKSUP ? '<p class="muted" style="font-size:12.5px;margin:0 0 10px">Escolha um arquivo, de preferência dentro de uma pasta sincronizada (Google Drive, OneDrive, Dropbox). O app o atualiza sozinho uma vez por dia, quando você o abre. Isso também serve para levar o progresso entre computadores: importe o arquivo no outro.</p><div class="row" style="gap:8px">' +
         '<button class="btn sm" data-x="bkchoose">' + (p.bk.auto ? 'Trocar arquivo' : 'Escolher arquivo') + '</button>' + (p.bk.auto ? '<button class="btn sm ghost" data-x="bkrun">Salvar agora</button><button class="btn sm ghost" data-x="bkoff">Desativar</button>' : '') + '</div>' + (p.bk.auto ? '<p class="muted" style="font-size:12px;margin:8px 0 0">Ativo. Última gravação automática: ' + (p.bk.lastAuto ? new Date(p.bk.lastAuto).toLocaleString('pt-BR') : 'ainda não') + (BKNEED ? '. O navegador pede uma autorização: toque em “Salvar agora”.' : '.') + '</p>' : '') :
         '<p class="muted" style="font-size:12.5px;margin:0">Este navegador não permite gravar arquivos automaticamente (isso funciona no Chrome e no Edge para computador). Aqui, faça a exportação manual uma vez por semana; o app avisa quando passar disso.</p>') + '</div>' + (b.stale ? bkBanner() : '');
@@ -3582,7 +3583,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   function fcSeedRun() {
     if (!S || !S.cards) return; var f = FC(); if (f.seeded) return;
     var nm = {}; P.SUBJECTS.forEach(function (s) { nm[s.k] = s.name; });
-    FCSEED.forEach(function (x) { f.cards.push(fcNewCard((nm[x[0]] || x[0]) + '::' + x[1], x[2], x[3], x[4] || '')); });
+    FCSEED.forEach(function (x) { f.cards.push(fcNewCard((nm[x[0]] || x[0]) + '::' + x[1], x[2], x[3], x[4] || '', null, true)); });
     f.seeded = 1; save();
   }
 
@@ -4528,9 +4529,9 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
       '<div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn" data-f="save" data-id="' + (c ? c.id : '') + '">' + (c ? 'Salvar' : 'Adicionar') + '</button></div>');
     setTimeout(function () { var i = $('#fc-f'); if (i) i.focus(); }, 30);
   }
-  function fcNewCard(deck, fr, bk, tags, extra) {
+  function fcNewCard(deck, fr, bk, tags, extra, seeded) {
     var f = FC(), o = f.seq = (f.seq || 0) + 1;
-    return Object.assign({ id: 'f' + o, o: o, deck: deck, f: fr, b: bk, tags: tags || '', st: 0, step: 0, ivl: 0, ef: 2.5, due: 0, reps: 0, lapses: 0 }, extra || {});
+    return Object.assign({ id: 'f' + o + (seeded === true ? '' : '-' + crypto.randomUUID()), o: o, deck: deck, f: fr, b: bk, tags: tags || '', st: 0, step: 0, ivl: 0, ef: 2.5, due: 0, reps: 0, lapses: 0 }, extra || {});
   }
   function fcSave(id) {
     var d = $('#fc-d').value.trim().replace(/\s*::\s*/g, '::') || 'Geral', fr = $('#fc-f').value.trim(), bk = $('#fc-b').value.trim(), tg = $('#fc-t').value.trim(), err = $('#f-err');
