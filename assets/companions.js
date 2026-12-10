@@ -3,7 +3,7 @@
 const levels=[0,5,20,50], names=['Iniciante','Aprendiz','Experiente','Mestre'];
 function level(h){return h>=50?3:h>=20?2:h>=5?1:0;}
 function svg(k,l,m){
- l=Math.max(0,Math.min(3,Number(l)||0)); m=['run','rest','done','idle'].includes(m)?m:'idle';
+ l=Math.max(0,Math.min(3,Number(l)||0)); m=['run','rest','done','idle','light','map','file'].includes(m)?m:'idle';
  const colors={atlas:['#7792bc','#d9e2ed','#354d73'],lumi:['#dba184','#f3dfcd','#a97065'],nox:['#827da9','#c4b8e4','#504669'],pixel:['#e2d5c8','#90d9ff','#293c62']};
  if(!colors[k])return ''; const [a,b,c]=colors[k];
  const path=(d,f,extra='')=>`<path d="${d}" fill="${f}" ${extra}/>`;
@@ -34,6 +34,20 @@ function svg(k,l,m){
  if(l>=3)o+=path('M113 135 A11 11 0 1 0 126 149 A9 9 0 0 1 113 135','#e5c17e');
  }
  if(m==='run'&&k!=='pixel')o+=`<g class="ec-book">${path('M65 123 Q83 118 100 130 Q117 118 135 123 L135 151 Q117 146 100 156 Q83 146 65 151 Z',c)}${path('M69 120 Q85 117 100 127 Q115 117 131 120 L131 145 Q115 142 100 151 Q85 142 69 145 Z','#e8dfd2')}${line('M100 127 V151 M75 128 L93 133 M107 133 L125 128','#b5a89e',1.3)}${ell(66,136,7,10,a)}${ell(134,136,7,10,a)}</g>`;
+ if(k==='lumi' && m==='light'){
+   o+='<g class="as-lamp">'+ell(148,133,27,27,'#f4cf7636')+line('M141 124v-4q6-10 12 0v4','#886546',2)
+     +rect(137,123,21,24,4,'#795a47')+rect(140,126,15,16,2,'#ffe8a3')+line('M142 145h12','#edc778',2)+'</g>';
+ }
+ if(k==='atlas' && m==='map'){
+   o+='<g class="as-chart">'+path('M58 123l24-5 23 6 27-6 9 28-26 8-22-7-24 8z','#ebdbb4')
+     +line('M72 140l15-10 17 9 16-11 10 5','#8278a0',1.8);
+   for(const [x,y] of [[72,140],[87,130],[104,139],[120,128],[130,133]])o+=ell(x,y,2.6,2.6,'#586188');
+   o+='</g>';
+ }
+ if(k==='pixel' && m==='file'){
+   o+=rect(102,141,56,17,4,'#7f9fb6')+rect(99,137,56,17,4,'#bddbe2')
+     +'<g class="as-filing">'+rect(98,129,55,19,4,'#eaf3ef')+line('M105 136h21m-21 5h14','#527487',1.8)+'</g>';
+ }
  if(m==='rest')o+=`<text x="158" y="58" fill="${a}" font-size="14">z</text><text x="174" y="42" fill="${a}" font-size="18">Z</text>`;
  if(m==='done')o+=ell(100,145,15,15,'#365c52')+line('M92 145 L98 151 L109 139','#9bd9bb');
  if(l===3||m==='done')for(const [x,y] of [[28,61],[168,42],[171,92]])o+=line(`M${x-4} ${y}h8 M${x} ${y-4}v8`,'#e5c17e',1.8);

@@ -1551,6 +1551,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
 .fcctl{display:flex;gap:8px;margin:6px 0 10px}
 </style>
 <style>.comp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}.comp-choice{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border:1px solid currentColor;border-radius:14px;background:transparent;color:inherit;cursor:pointer}.comp-choice[aria-pressed=true]{outline:2px solid var(--ac3,#527bff);outline-offset:2px}.comp-choice img,.comp-choice svg{width:100%;height:auto;aspect-ratio: 4/5;object-fit:cover;border-radius:10px}.comp-choice small{opacity:.8}.comp-portrait{width:100%;height:100%;object-fit:contain;border-radius:18px}.wf-list{display:grid;gap:10px;margin:16px 0}.wf-list label{display:flex;align-items:center;gap:10px}.wf-list input{width:18px;height:18px;flex-shrink:0}.comp-choice:focus-visible{outline:2px solid currentColor}@media(prefers-reduced-motion:reduce){.comp-choice,.comp-portrait{animation:none!important;transition:none!important}}</style>
+<link rel="stylesheet" href="assets/interface.css">
 </head>
 <body>
 <aside class="side">
@@ -2166,7 +2167,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
       return '<div class="lcard"><div class="t"><span>' + esc(c.title) + '</span><span class="muted">' + (c.min || 0) + ' min</span></div><div class="row">' + stag(c.subj) + itag(c.imp) + '<span class="muted">' + esc(c.session || '') + ' · ' + stLabel(c.status) + '</span></div></div>';
     }).join('') || '<div class="empty">Nada agendado para este dia.</div>';
     function flips(prefix, from, to) { var o = ''; for (var i = from; i < to; i++) o += '<div class="flip" id="' + prefix + i + '">0</div>'; return o; }
-    return '<div class="home-wrap"><div class="welcome"><button class="wav" data-pf="open" aria-label="Editar perfil">' + avHTML() + '</button><span class="wl">Bem-vindo,</span><span class="wn" data-pf="open" title="Editar nome e perfil">' + esc(S.name || 'Gabriel') + '<i class="wedit">✎ editar</i></span></div><div class="dateline" id="dateline"></div>' +
+    return resumeCard() + '<div class="home-wrap"><div class="welcome"><button class="wav" data-pf="open" aria-label="Editar perfil">' + avHTML() + '</button><span class="wl">Bem-vindo,</span><span class="wn" data-pf="open" title="Editar nome e perfil">' + esc(S.name || 'Gabriel') + '<i class="wedit">✎ editar</i></span></div><div class="dateline" id="dateline"></div>' +
       '<div class="clock" id="clock">' + flips('c', 0, 2) + '<span class="colon">:</span>' + flips('c', 2, 4) + '<span class="colon">:</span>' + flips('c', 4, 6) + '</div>' +
       '<div class="cdwrap"><div class="cdl">Contagem regressiva para a prova</div><div class="clock sm" id="cdclock">' + flips('d', 0, 3) + '</div><div class="cdsub"><b id="cdword">dias</b> · ' + dmy(S.exam) + '</div></div>' +
       quoteHTML() + '</div>' +
@@ -2482,7 +2483,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     var d = new Date(), s = pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
     for (var i = 0; i < 6; i++) {
       var el = document.getElementById('c' + i);
-      if (el && (force || lastC[i] !== s[i])) { el.textContent = s[i]; if (!force) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } }
+      if (el && (force || lastC[i] !== s[i])) { el.textContent = s[i];  }
     }
     lastC = s.split('');
     var nd = Math.max(0, Math.ceil(dayDiff(S.exam, today()))), ds = String(Math.min(nd, 999)).padStart(3, '0');
@@ -2923,12 +2924,9 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   function pomoSummary(c) { return c.focus + ' min de foco · ' + c.short + ' de pausa · pausa longa de ' + c.long + ' a cada ' + c.every + ' blocos' + (c.auto ? ' · próximo foco automático' : ''); }
   function settingsHTML() {
     var f = FO(), h = evoHours(), c = f.pomo;
-    var vs = Object.keys(VARIANTS).map(function (k) { var v = VARIANTS[k], ok = h >= v.h; return '<button type="button" class="fo-var' + (f.variant === k ? ' on' : '') + '" data-t="variant" data-v="' + k + '"' + (ok ? '' : ' disabled') + ' title="' + (ok ? v.n : v.n + ' · desbloqueia com ' + v.h + ' h') + '" aria-label="' + v.n + (ok ? '' : ', bloqueada') + '"><i style="background:linear-gradient(135deg,' + v.c1 + ',' + v.c2 + ')"></i><span>' + v.n + '</span>' + (ok ? '' : '<em>' + oi('lock') + v.h + ' h</em>') + '</button>'; }).join('');
-    var envs = ENVS.map(function (e) { var ok = h >= e.h; return '<button type="button" class="fo-env' + (envCur() === e.k ? ' on' : '') + '" data-t="env" data-v="' + e.k + '"' + (ok ? '' : ' disabled') + '>' + e.n + (ok ? '' : ' <em>' + oi('lock') + e.h + ' h</em>') + '</button>'; }).join('');
     var presets = [[25, 5, 15], [50, 10, 20], [90, 15, 30]].map(function (x) { return '<button type="button" class="btn sm ghost' + (c.focus === x[0] && c.short === x[1] ? ' on' : '') + '" data-t="preset" data-a1="' + x[0] + '" data-a2="' + x[1] + '" data-a3="' + x[2] + '">' + x[0] + '/' + x[1] + '</button>'; }).join('');
     return '<details class="panel w fo-set"' + (S.ui.foSet ? ' open' : '') + '><summary><h3 style="display:inline;margin:0">Ajustes do foco</h3></summary>' +
-      '<h4 class="fo-h4">Personagem</h4><div class="fo-vars">' + vs + '</div>' +
-      '<h4 class="fo-h4">Ambiente do modo imersivo</h4><div class="fo-envs">' + envs + '</div>' +
+      '<button class="btn ghost" data-as-collection>Companheiro e ambiente · ' + esc(COMP[companionCurrent()].n) + '</button>' +
       '<h4 class="fo-h4">Pomodoro</h4><div class="row" style="gap:6px;margin-bottom:8px">' + presets + '</div>' +
       '<div class="fgrid fo-pg"><div><label class="f">Foco (min)</label><input class="inp" type="number" min="1" max="180" id="po-focus" value="' + c.focus + '"></div><div><label class="f">Pausa curta</label><input class="inp" type="number" min="1" max="60" id="po-short" value="' + c.short + '"></div>' +
       '<div><label class="f">Pausa longa</label><input class="inp" type="number" min="1" max="90" id="po-long" value="' + c.long + '"></div><div><label class="f">Pausa longa a cada</label><input class="inp" type="number" min="2" max="8" id="po-every" value="' + c.every + '"></div></div>' +
@@ -3098,7 +3096,8 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
       }
       finishSession(endAt); var s = m.sess / 1000, nm = sj(m.subj).name; m.active = false; m.open = false; m.sess = 0; m.pomo = null; unlock();
       save(); render(); renderFocus();
-      openModal('<h3>Sessão salva ✓</h3>'+ (companionCurrent()!=='pip'?'<div class="ec-celebrate">'+EstudosCompanions.svg(companionCurrent(),companionLevel(),'done')+'</div>':'') +'<p><b>' + hms(s) + '</b> de ' + esc(nm) + ' foram registrados. Para anotar questões e erros, edite o registro na aba “Registros”.</p><div class="mact"><button class="btn" data-a="closeModal">Ok</button></div>');
+      var followUp = sessionLink(m);
+      openModal('<h3>Sessão salva ✓</h3>'+ (companionCurrent()!=='pip'?'<div class="ec-celebrate">'+EstudosCompanions.svg(companionCurrent(),companionLevel(),'done')+'</div>':'') +'<p><b>' + hms(s) + '</b> de ' + esc(nm) + ' foram registrados. Para anotar questões e erros, edite o registro na aba “Registros”.</p><div class="mact">' + followUp + '<button class="btn ghost" data-a="closeModal">Ok</button></div>');
       return;
     } else return;
     save(); render(); renderFocus();
@@ -3584,9 +3583,9 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     if (!S || !S.cards) return; var f = FC(); if (f.seeded) return;
     var nm = {}; P.SUBJECTS.forEach(function (s) { nm[s.k] = s.name; });
     FCSEED.forEach(function (x) { f.cards.push(fcNewCard((nm[x[0]] || x[0]) + '::' + x[1], x[2], x[3], x[4] || '')); });
-    f.seeded = 1; save(); render();
+    f.seeded = 1; save();
   }
-  setTimeout(fcSeedRun, 600);
+
   function fcBlock() {
     var q = fcQueues('', Date.now()), n = q.N.length + q.L.length + q.R.length;
     return '<div class="panel w"><div class="row" style="justify-content:space-between;gap:10px"><span><b>Flashcards de hoje</b><br><span class="muted" style="font-size:12.5px">' + (n ? q.N.length + ' novos · ' + (q.L.length + q.R.length) + ' para revisar' : 'Tudo revisado por hoje.') + '</span></span>' + (n ? '<button class="btn sm" data-a="nav" data-p="cards">Estudar agora</button>' : '') + '</div></div>';
@@ -4814,6 +4813,10 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
       items.map(function (it) { return '<button class="' + (it[0] === cur ? 'on' : '') + '" data-pt="' + key + '" data-v="' + it[0] + '">' + it[1] + '</button>'; }).join('') + '</div>';
   }
   function segAnim() {
+    document.querySelectorAll('.sgm.many').forEach(function (bar) {
+      var active = bar.querySelector('button.on');
+      if (active && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+    });
     [].forEach.call(document.querySelectorAll('.sgm .thumb[data-to]'), function (t) {
       var to = +t.dataset.to;
       requestAnimationFrame(function () { requestAnimationFrame(function () { t.style.transform = 'translateX(' + to * 100 + '%)'; }); });
@@ -4825,7 +4828,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   }
   function pageFocus() {
     var T = TABS(); if (S.ui.editLog) T.timer = 'reg'; if (['reg','dia','sess','conq','colecao'].indexOf(T.timer) < 0) T.timer = 'cron';
-    return '<h1>Foco e tempo</h1>' + segHTML('timer', [['cron', 'Cronômetro'], ['sess', 'Sessões'], ['conq', 'Conquistas'], ['colecao', 'Coleção'], ['dia', 'Por dia'], ['reg', 'Registros']]) + stripH1(T.timer === 'colecao' ? companionPage() : T.timer === 'reg' ? pageTime() : (T.timer === 'dia' ? pageDia() : (T.timer === 'conq' ? pageAch() : (T.timer === 'sess' ? pageSessions() : pageTimer()))));
+    return '<h1>Foco e tempo</h1>' + segHTML('timer', [['cron', 'Cronômetro'], ['sess', 'Sessões'], ['conq', 'Conquistas'], ['colecao', 'Coleção'], ['dia', 'Por dia'], ['reg', 'Registros']]) + stripH1(T.timer === 'colecao' ? companionCollection() : T.timer === 'reg' ? pageTime() : (T.timer === 'dia' ? pageDia() : (T.timer === 'conq' ? pageAch() : (T.timer === 'sess' ? pageSessions() : pageTimer()))));
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-pt]'); if (!b) return;
@@ -4969,7 +4972,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
       g.querySelector('.q').textContent = q[0]; g.querySelector('.by').textContent = q[1]; g.classList.remove('qout');
     }, 480);
   }
-  setInterval(function () { if (!document.hidden) nextQuote(); }, 16000);
+
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#quote')) nextQuote(); });
 
   /* ---------- animações (estilo macOS) ---------- */
@@ -5811,18 +5814,6 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
       '<span class="orb-muted">Edital: ' + x.dn + ' de ' + x.all + ' tópicos</span><div class="bar"><i style="width:' + tp + '%"></i></div></section>';
   }
 
-  function oCount(el) {
-    if (el.children.length) return;
-    var m = /^(\d+)(.*)$/.exec(el.textContent.trim()); if (!m || !+m[1] || /^[:h]/.test(m[2])) return;
-    var end = +m[1], suf = m[2], t0 = null;
-    (function step(ts) {
-      if (ts && t0 === null) t0 = ts;
-      var k = t0 === null ? 0 : Math.min(1, (ts - t0) / 800);
-      el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))) + suf;
-      if (k < 1 && el.isConnected) requestAnimationFrame(step);
-    })();
-  }
-
   function oHeader() {
     var p = S.ui.page, T = TABS(), name = PAGES.filter(function (x) { return x[0] === p; })[0];
     name = name ? name[1] : '';
@@ -5881,7 +5872,7 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
     if (entering) {
       rail.classList.remove('in'); void rail.offsetWidth; rail.classList.add('in');
       clearTimeout(orbit.t); orbit.t = setTimeout(function () { rail.classList.remove('in'); }, 1600);
-      if (!oCalm()) [].forEach.call(document.querySelectorAll('#orb-rail [data-count], #page .tile .v'), oCount);
+      
       [].forEach.call(document.querySelectorAll('#page .vz svg path[fill="none"], #page .vz svg polyline[fill="none"]'), function (e) {
         if (e.getAttribute('stroke-dasharray')) return;
         e.setAttribute('pathLength', '1'); e.classList.add('orb-draw');
@@ -5894,60 +5885,182 @@ html.sp-slow:not(.sp-ok) .sp-slowmsg{display:inline}
   window.addEventListener('resize', function () { if (ORB.on) { oPlaceRail(); oNav(true); } });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-orb="skins"]')) apOpen(); });
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#orb-sys a')) { e.preventDefault(); e.target.click(); } });
-  (function () {
-    var raf = 0, mx = 0, my = 0;
-    window.addEventListener('pointermove', function (e) {
-      if (!ORB.on || e.pointerType !== 'mouse' || oCalm()) return;
-      mx = (e.clientX / window.innerWidth - .5) * -10; my = (e.clientY / window.innerHeight - .5) * -10;
-      if (!raf) raf = requestAnimationFrame(function () { raf = 0; var p = document.querySelector('#orb-bg .par'); if (p) { p.style.setProperty('--px', mx.toFixed(1) + 'px'); p.style.setProperty('--py', my.toFixed(1) + 'px'); } });
-    }, { passive: true });
-  })();
-
-
   /* V11: coleção ilustrada e fluxo de aprendizagem; dados incluídos no backup existente. */
-  var COMP = {pip:{n:'Pip',h:0,d:'A corujinha original'},atlas:{n:'Atlas',h:0,d:'Conhecimento'},lumi:{n:'Lumi',h:0,d:'Curiosidade'},nox:{n:'Nox',h:0,d:'Tranquilidade'},pixel:{n:'Pixel',h:0,d:'Organização'}};
+  var COMP = {pip:{n:'Pip',h:0,d:'Sua corujinha cresce do ovo ao lendário.'},atlas:{n:'Atlas',h:0,d:'Atlas abre sua carta celeste no mapa de conhecimento.'},lumi:{n:'Lumi',h:0,d:'Lumi ilumina suas anotações na recuperação de memória.'},nox:{n:'Nox',h:0,d:'Nox acompanha o foco em silêncio e descansa nas pausas.'},pixel:{n:'Pixel',h:0,d:'Pixel organiza uma ficha a cada flashcard salvo no conteúdo.'}};
   function companionCurrent(){var k=FO().companion;return Object.prototype.hasOwnProperty.call(COMP,k)?k:'pip';}
   function companionMotion(){document.documentElement.classList.toggle('ec-no-motion',FO().companionMotion===false);}
   function companionLevel(){return EstudosCompanions.level(evoHours());}
-  function companionPage(){var current=companionCurrent(), l=companionLevel(), f=FO();return '<h1>Coleção</h1><div class="panel w"><h3>Estudos Companions</h3><p class="muted">'+EstudosCompanions.names[l]+' · evolução compartilhada · descanso não reduz o progresso.</p><label class="fo-chk"><input type="checkbox" id="ec-motion" '+(f.companionMotion!==false?'checked':'')+'> Animações suaves</label><div class="comp-grid">'+Object.keys(COMP).map(function(k){var c=COMP[k];return '<button type="button" class="comp-choice" data-comp="'+k+'" aria-pressed="'+(current===k)+'">'+(k==='pip'?pipSVG(stageOf(evoHours()),FO().variant,'idle'):EstudosCompanions.svg(k,l,'idle'))+'<b>'+c.n+'</b><small>'+c.d+'</small><span>'+(current===k?'Selecionado':'Selecionar')+'</span></button>';}).join('')+'</div><p class="muted">Fases da coleção: Iniciante, Aprendiz, Experiente e Mestre. Pip mantém seus estágios originais.</p></div>';}
+  var STUDY_STEPS = [
+    {label: 'Abrir PDFs', target: '#as-pdf'},
+    {label: 'Abrir materiais de áudio', target: '#as-materials'},
+    {label: 'Continuar nas anotações', target: '#kn-note'},
+    {label: 'Escrever o que lembro', target: '#kn-recall'},
+    {label: 'Criar um flashcard', target: '#kn-front'},
+    {label: 'Programar revisão', target: '[data-kn="review"]'}
+  ];
+  function stepsOf(id) {
+    var item = workflow()[id];
+    return item && Array.isArray(item.steps) ? item.steps : [];
+  }
+  function nextStep(id) {
+    return WF.findIndex(function (_, i) { return stepsOf(id)[i] !== true; });
+  }
+  function resumeCard() {
+    var items = workflow();
+    var active = S.topics.filter(function (topic) {
+      var steps = stepsOf(topic.id);
+      return (steps.some(Boolean) || (items[topic.id] && items[topic.id].touched)) && nextStep(topic.id) >= 0;
+    }).sort(function (a, b) {
+      return (Number(items[b.id].touched) || 0) - (Number(items[a.id].touched) || 0);
+    });
+    var topic = active[0];
+    if (!topic) return '<section class="as-resume as-first"><div><p class="as-kicker">Fluxo de estudo</p><h2>O que você vai estudar?</h2></div><button class="btn" data-as-flow>Escolher conteúdo</button></section>';
+    var i = nextStep(topic.id), steps = stepsOf(topic.id);
+    var marks = WF.map(function (label, n) {
+      return '<i class="' + (steps[n] === true ? 'done' : n === i ? 'current' : '') + '" title="' + esc(label) + '"></i>';
+    }).join('');
+    return '<section class="as-resume"><div><p class="as-kicker">Retomar estudo · ' + esc(subjName(topic.subj)) +
+      '</p><h2>' + esc(topic.title) + '</h2><p class="as-meta">' + WF.filter(function (_, n) {return steps[n] === true;}).length +
+      ' de 6 etapas concluídas · A seguir, ' + esc(WF[i].toLocaleLowerCase('pt-BR')) +
+      '</p><span class="as-marks" aria-hidden="true">' + marks + '</span></div><button class="btn" data-as-resume="' +
+      esc(topic.id) + '">' + STUDY_STEPS[i].label + '</button></section>';
+  }
+  function studyTarget(selector) {
+    var el = document.querySelector(selector);
+    if (el) {
+      el.focus({preventScroll: true});
+      el.scrollIntoView({block:'center', behavior:'instant'});
+    }
+  }
+  function openTopicAt(id, selector) {
+    if (!S.topics.some(function (t) {return String(t.id) === String(id);})) return;
+    S.ui.page = 'plus';
+    TABS().plus = 'knowledge';
+    S.ui.kTopic = String(id);
+    S.ui.wfTopic = String(id);
+    wfItem().touched = Date.now();
+    save(); render();
+    studyTarget(selector);
+  }
+  function sessionLink(m) {
+    var matches = S.topics.filter(function (t) {
+      return t.subj === m.subj && t.title.trim().toLocaleLowerCase('pt-BR') === (m.topic || '').trim().toLocaleLowerCase('pt-BR');
+    });
+    return matches.length === 1 ? '<button class="btn" data-as-notes="' + esc(matches[0].id) + '">Continuar nas anotações</button>' : '';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-as-flow],[data-as-resume],[data-as-notes],[data-as-collection],[data-as-finish]');
+    if (!b) return;
+    if (b.hasAttribute('data-as-flow')) {
+      S.ui.page = 'plus'; TABS().plus = 'fluxo'; save(); render(); toTop();
+    } else if (b.hasAttribute('data-as-collection')) {
+      S.ui.page = 'timer'; TABS().timer = 'colecao'; save(); render(); toTop();
+    } else if (b.hasAttribute('data-as-notes')) {
+      closeModal(); openTopicAt(b.dataset.asNotes, '#kn-note');
+    } else if (b.hasAttribute('data-as-finish')) {
+      var id = String(kCurrent().id), step = nextStep(id);
+      if (step < 0 || Number(b.dataset.asFinish) !== step) return;
+      S.ui.wfTopic = id;
+      var entry = wfItem();
+      if (!Array.isArray(entry.steps)) entry.steps = [];
+      entry.steps[step] = true; entry.touched = Date.now(); save(); render();
+      var next = nextStep(id);
+      if (next >= 0) studyTarget(STUDY_STEPS[next].target);
+      else { toTop(); toast('Fluxo de estudo concluído.'); }
+    } else {
+      var n = nextStep(b.dataset.asResume);
+      if (n >= 0) openTopicAt(b.dataset.asResume, STUDY_STEPS[n].target);
+    }
+  });
+  function companionCollection() {
+    companionMotion();
+    var key = companionCurrent(), f = FO(), h = evoHours(), level = companionLevel(), env = envCur();
+    var current = COMP[key], art = charHTML('idle');
+    var choices = Object.keys(COMP).map(function (k) {
+      var portrait = k === 'pip' ? pipSVG(stageOf(h), f.variant, 'idle') : EstudosCompanions.svg(k, level, 'idle');
+      return '<button type="button" class="as-choice" data-comp="' + k + '" aria-pressed="' + (k === key) +
+        '"><span aria-hidden="true">' + portrait + '</span><b>' + COMP[k].n + '</b></button>';
+    }).join('');
+    var envs = ENVS.map(function (e) {
+      return '<option value="' + e.k + '"' + (env === e.k ? ' selected' : '') + (h < e.h ? ' disabled' : '') + '>' + e.n + (h < e.h ? ' · ' + e.h + ' h' : '') + '</option>';
+    }).join('');
+    var variants = Object.keys(VARIANTS).map(function (k) {
+      var v = VARIANTS[k];
+      return '<button class="fo-var" data-t="variant" data-v="' + k + '" aria-pressed="' + (k === f.variant) + '"' +
+        (h < v.h ? ' disabled' : '') + '><i style="background:' + v.c1 + '"></i>' + v.n + (h < v.h ? ' · ' + v.h + ' h' : '') + '</button>';
+    }).join('');
+    var history = key === 'pip' ? '<details class="as-history"><summary>Formas descobertas de Pip</summary><div>' +
+      STAGES.slice(0,stageOf(h)+1).map(function (s,i) {return '<figure>' + pipSVG(i,f.variant,'idle') + '<figcaption>' + s.n + '</figcaption></figure>';}).join('') + '</div></details>' : '';
+    return '<section class="panel w as-collection"><h3>Companheiro de foco</h3><div class="as-choices" aria-label="Escolher companheiro">' + choices +
+      '</div><div class="as-studio"><div class="as-scene env-' + env + '" aria-label="Prévia do ambiente">' + sceneHTML(env) + '<div class="as-art">' + art +
+      '</div></div><div class="as-custom"><h3>' + current.n + '</h3><p>' + current.d + '</p><label class="f" for="as-env">Ambiente de foco</label><select class="inp" id="as-env">' +
+      envs + '</select>' + (key === 'pip' ? '<h4>Aparência</h4><div class="fo-vars">' + variants + '</div>' : '') +
+      '<label class="fo-chk"><input type="checkbox" id="ec-motion" ' + (f.companionMotion !== false ? 'checked' : '') + '> Animar companheiro</label></div></div>' + history + '</section>';
+  }
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'as-env' && ENVS.some(function (v) {return v.k === e.target.value && envOk(v.k);})) {
+      FO().env = e.target.value; save(); render(); renderFocus(); $('#as-env').focus({preventScroll:true});
+    }
+  });
 
   var WF=['Ler PDF e anotar','Ouvir resumo em áudio','Registrar notas','Recuperar de memória','Criar flashcards','Programar revisão'];
   function workflow(){return S.workflow&&typeof S.workflow==='object'&&!Array.isArray(S.workflow)?S.workflow:(S.workflow={});}
-  function workflowPage(){var w=workflow(), ts=S.topics, selected=ts.find(function(t){return String(t.id)===String(S.ui.wfTopic);})||ts[0];if(!selected)return '<div class="empty">Adicione um tópico ao planejamento.</div>';var id=String(selected.id), item=w[id]||{}, steps=Array.isArray(item.steps)?item.steps:[];return '<div class="panel w"><h3>Fluxo de aprendizagem</h3><p class="muted">Acompanhe seu método por conteúdo, sem duplicar o planejamento. As etapas são independentes da conclusão do edital.</p><label class="f" for="wf-topic">Conteúdo</label><select class="inp" id="wf-topic">'+ts.map(function(t){return '<option value="'+esc(t.id)+'"'+(String(t.id)===id?' selected':'')+'>'+esc(sj(t.subj).short+' · '+t.title)+'</option>';}).join('')+'</select><p><b>'+WF.filter(function(_,i){return steps[i]===true;}).length+' de '+WF.length+' etapas</b></p><div class="bar"><i style="width:'+(WF.filter(function(_,i){return steps[i]===true;}).length/WF.length*100)+'%"></i></div><div class="wf-list">'+WF.map(function(t,i){return '<label><input type="checkbox" data-wf="'+i+'" '+(steps[i]?'checked':'')+'> '+esc(t)+'</label>';}).join('')+'</div><label class="f" for="wf-note">Dúvidas e pontos para recuperar de memória</label><textarea class="inp" id="wf-note" rows="4" maxlength="10000" placeholder="O que ainda preciso compreender?">'+esc(item.note||'')+'</textarea><div class="row" style="margin-top:10px"><button class="btn" id="wf-save">Salvar anotação</button><button class="btn ghost" data-ws-open="'+esc(id)+'">Abrir conhecimento</button><button class="btn ghost" data-a="nav" data-p="cards">Abrir flashcards</button></div><p class="muted" id="wf-status" role="status"></p></div>';}
+  function workflowPage(){var w=workflow(), ts=S.topics, selected=ts.find(function(t){return String(t.id)===String(S.ui.wfTopic);})||ts[0];if(!selected)return '<div class="empty">Adicione um tópico ao planejamento.</div>';var id=String(selected.id), item=w[id]||{}, steps=Array.isArray(item.steps)?item.steps:[];return '<div class="panel w"><h3>Fluxo de aprendizagem</h3><p class="muted">Acompanhe seu método por conteúdo, sem duplicar o planejamento. As etapas são independentes da conclusão do edital.</p><label class="f" for="wf-topic">Conteúdo</label><select class="inp" id="wf-topic">'+ts.map(function(t){return '<option value="'+esc(t.id)+'"'+(String(t.id)===id?' selected':'')+'>'+esc(sj(t.subj).short+' · '+t.title)+'</option>';}).join('')+'</select><p><b>'+WF.filter(function(_,i){return steps[i]===true;}).length+' de '+WF.length+' etapas</b></p><div class="bar"><i style="width:'+(WF.filter(function(_,i){return steps[i]===true;}).length/WF.length*100)+'%"></i></div><div class="wf-list">'+WF.map(function(t,i){return '<label><input type="checkbox" data-wf="'+i+'" '+(steps[i]?'checked':'')+'> '+esc(t)+'</label>';}).join('')+'</div><label class="f" for="wf-note">Dúvidas e pontos para recuperar de memória</label><textarea class="inp" id="wf-note" rows="4" maxlength="10000" placeholder="O que ainda preciso compreender?">'+esc(item.note||'')+'</textarea><div class="row" style="margin-top:10px"><button class="btn" id="wf-save">Salvar anotação</button><button class="btn ghost" data-ws-open="'+esc(id)+'">Abrir conhecimento</button>'+(nextStep(id)>=0?'<button class="btn" data-as-resume="'+esc(id)+'">'+STUDY_STEPS[nextStep(id)].label+'</button>':'')+'<button class="btn ghost" data-a="nav" data-p="cards">Abrir flashcards</button></div><p class="muted" id="wf-status" role="status"></p></div>';}
   function wfItem(){var t=S.topics.find(function(t){return String(t.id)===String(S.ui.wfTopic);})||S.topics[0];if(!t)return null;var w=workflow(), k=String(t.id);if(!Object.prototype.hasOwnProperty.call(w,k))Object.defineProperty(w,k,{value:{steps:[],note:''},writable:true,enumerable:true,configurable:true});return w[k];}
-  document.addEventListener('click',function(e){var b=e.target.closest('[data-comp]');if(b&&Object.prototype.hasOwnProperty.call(COMP,b.dataset.comp)){FO().companion=b.dataset.comp;save();render();renderFocus();}if(e.target.id==='wf-save'){var x=wfItem();if(x){x.note=$('#wf-note').value;save();$('#wf-status').textContent=SAVEERR?'Falha ao salvar.':'Anotação salva.';}}});
-  document.addEventListener('change',function(e){var t=e.target;if(t.id==='ec-motion'){FO().companionMotion=t.checked;companionMotion();save();return;}if(t.id==='wf-topic'){var old=wfItem(), note=$('#wf-note');if(old&&note)old.note=note.value;S.ui.wfTopic=t.value;save();render();}else if(t.hasAttribute('data-wf')){var x=wfItem(), i=+t.dataset.wf;if(x&&i>=0&&i<WF.length){if(!Array.isArray(x.steps))x.steps=[];x.steps[i]=t.checked;var n=$('#wf-note');if(n)x.note=n.value;save();render();}}});
+  document.addEventListener('click',function(e){var b=e.target.closest('[data-comp]');if(b&&Object.prototype.hasOwnProperty.call(COMP,b.dataset.comp)){FO().companion=b.dataset.comp;save();render();renderFocus();document.querySelector('[data-comp="'+b.dataset.comp+'"]').focus({preventScroll:true});}if(e.target.id==='wf-save'){var x=wfItem();if(x){x.note=$('#wf-note').value;x.touched=Date.now();save();$('#wf-status').textContent=SAVEERR?'Falha ao salvar.':'Anotação salva.';}}});
+  document.addEventListener('change',function(e){var t=e.target;if(t.id==='ec-motion'){FO().companionMotion=t.checked;companionMotion();save();return;}if(t.id==='wf-topic'){var old=wfItem(), note=$('#wf-note');if(old&&note)old.note=note.value;S.ui.wfTopic=t.value;save();render();}else if(t.hasAttribute('data-wf')){var x=wfItem(), i=+t.dataset.wf;if(x&&i>=0&&i<WF.length){if(!Array.isArray(x.steps))x.steps=[];x.steps[i]=t.checked;x.touched=Date.now();var n=$('#wf-note');if(n)x.note=n.value;save();render();}}});
 
   /* V12: integração com os dados existentes; apresentação em módulo separado. */
-  function workspaceHome(){var a=agg(logsIn(today(),today())), due=rvDue(), all=workflow(), t=S.topics.find(function(x){var z=all[String(x.id)];return z&&Array.isArray(z.steps)&&z.steps.some(Boolean)&&WF.some(function(_,i){return !z.steps[i];});});var weak=S.topics.map(function(x){return {t:x,s:topicState(x)};}).filter(function(x){return x.s.s===1;}).sort(function(a,b){return a.s.acc-b.s.acc;})[0];return '<div class="panel w workspace"><h3>Seu dia de aprendizagem</h3><div class="ws-priority"><div><b>'+fmt(a.min)+'</b>Estudo registrado hoje</div><div><b>'+due.length+'</b>Revisões vencidas ou de hoje</div><div><b>'+(a.pct==null?'—':a.pct+'%')+'</b>Acertos registrados hoje</div></div>'+(t?'<p>Continue seu fluxo: <button class="btn ghost" data-ws-open="'+esc(t.id)+'">'+esc(t.title)+'</button></p>':'<p class="muted">Nenhum fluxo parcialmente concluído.</p>')+(weak?'<p>Reforce: <button class="btn ghost" data-ws-open="'+esc(weak.t.id)+'">'+esc(weak.t.title)+' · '+weak.s.acc+'%</button></p>':'')+'</div>';}
+  function workspaceHome(){var a=agg(logsIn(today(),today())), due=rvDue();var weak=S.topics.map(function(x){return {t:x,s:topicState(x)};}).filter(function(x){return x.s.s===1;}).sort(function(a,b){return a.s.acc-b.s.acc;})[0];return '<div class="panel w workspace"><h3>Seu dia de aprendizagem</h3><div class="ws-priority"><div><b>'+fmt(a.min)+'</b>Estudo registrado hoje</div><div><b>'+due.length+'</b>Revisões vencidas ou de hoje</div><div><b>'+(a.pct==null?'—':a.pct+'%')+'</b>Acertos registrados hoje</div></div>'+(weak?'<p>Reforce: <button class="btn ghost" data-ws-open="'+esc(weak.t.id)+'">'+esc(weak.t.title)+' · '+weak.s.acc+'%</button></p>':'')+'</div>';}
   document.addEventListener('click',function(e){var b=e.target.closest('[data-ws-open]');if(b){S.ui.page='plus';TABS().plus='knowledge';S.ui.kTopic=b.dataset.wsOpen;save();render();toTop();}if(e.target.id==='ws-focus-toggle'){FO().minimal=!FO().minimal;save();renderFocus();}});
   function knowledgePage(){
     var t=S.topics.find(function(t){return String(t.id)===String(S.ui.kTopic);})||S.topics[0];
     if(!t)return '<div class="panel w">Adicione um assunto ao planejamento.</div>';
     var k=String(t.id), all=S.knowledge||(S.knowledge={}), item=Object.prototype.hasOwnProperty.call(all,k)?all[k]:{}, st=topicState(t), cs=topicCards(t), rv=PL().rv.filter(function(r){return (r.kind==='knowledge'&&r.ref===k)||(r.kind==='card'&&cs.some(function(c){return c.id===r.ref;}));});
-    var data={topic:t,topics:S.topics.map(function(x){return {id:x.id,title:x.title,subject:subjName(x.subj),state:topicState(x).s};}),edges:Object.keys(all).flatMap(function(a){return Array.isArray(all[a]&&all[a].links)?all[a].links.map(function(b){return [a,String(b)];}):[];}),subject:subjName(t.subj),status:HM[st.s],stats:st,item:item,note:noteOf(k),revisions:rv,errors:PL().errs.filter(function(e){return e.subj===t.subj&&e.topic===t.title;}),cards:FC().cards.filter(function(c){return c.topicId===k;}),steps:(Array.isArray((workflow()[k]||{}).steps)?workflow()[k].steps:[])};
+    var data={companion:companionCurrent(),level:companionLevel(),nextStep:nextStep(k),topic:t,topics:S.topics.map(function(x){return {id:x.id,title:x.title,subject:subjName(x.subj),state:topicState(x).s};}),edges:Object.keys(all).flatMap(function(a){return Array.isArray(all[a]&&all[a].links)?all[a].links.map(function(b){return [a,String(b)];}):[];}),subject:subjName(t.subj),status:HM[st.s],stats:st,item:item,note:noteOf(k),revisions:rv,errors:PL().errs.filter(function(e){return e.subj===t.subj&&e.topic===t.title;}),cards:FC().cards.filter(function(c){return c.topicId===k;}),steps:(Array.isArray((workflow()[k]||{}).steps)?workflow()[k].steps:[])};
     setTimeout(function(){if(kCurrent()===t&&document.getElementById("ws-svg"))window.EstudosWorkspace.mount(data);},0);
     return window.EstudosKnowledge.page(data)+window.EstudosWorkspace.panel(data);
   }
   function kCurrent(){return S.topics.find(function(t){return String(t.id)===String(S.ui.kTopic);})||S.topics[0];}
   function kItem(t){var a=S.knowledge||(S.knowledge={}),k=String(t.id);if(!Object.prototype.hasOwnProperty.call(a,k))Object.defineProperty(a,k,{value:{},enumerable:true,writable:true,configurable:true});return a[k];}
+  document.addEventListener('input', function (e) {
+    var field = e.target.id;
+    if (field !== 'kn-front' && field !== 'kn-back' && !e.target.hasAttribute('data-kn-field')) return;
+    var topic = kCurrent();
+    if (!topic) return;
+    S.ui.wfTopic = String(topic.id);
+    wfItem().touched = Date.now();
+    if (field === 'kn-front' || field === 'kn-back') {
+      var item = kItem(topic);
+      item.draft = {front: $('#kn-front').value, back: $('#kn-back').value};
+      save();
+    }
+  });
   document.addEventListener('change',function(e){if(e.target.id==='kn-topic'){S.ui.kTopic=e.target.value;save();render();}});
   document.addEventListener('input',function(e){var field=e.target.dataset.knField;if(!field||!['recall','reflection','materials','note'].includes(field))return;var t=kCurrent();if(!t)return;if(field==='note'){var p=PL();p.notes=p.notes||{};Object.defineProperty(p.notes,String(t.id),{value:e.target.value,writable:true,enumerable:true,configurable:true});}else kItem(t)[field]=e.target.value;save();var status=$('#kn-status');if(status)status.textContent=SAVEERR?'Falha ao salvar':'Salvo automaticamente';});
   document.addEventListener('click',function(e){var b=e.target.closest('[data-kn]');if(!b)return;var t=kCurrent();if(!t)return;var k=String(t.id), item=kItem(t), a=b.dataset.kn;
     if(a==='material-add'){var title=$('#kn-mtitle').value.trim(),url;try{url=new URL($('#kn-murl').value.trim());if(!['http:','https:'].includes(url.protocol)||!title)throw Error();}catch(e){toast('Informe nome e endereço HTTP ou HTTPS válido.');return;}item.library=Array.isArray(item.library)?item.library:[];item.library.push({title:title,url:url.href});save();render();return;}
     if(a==='material-remove'){var idx=Number(b.dataset.id);if(Array.isArray(item.library)&&Number.isInteger(idx)&&idx>=0&&idx<item.library.length){item.library.splice(idx,1);save();render();}return;}
     if(a==='report'){var end=today(),start=P.addDays(end,-6),logs=S.logs.filter(function(l){return l.date>=start&&l.date<=end;}),sessions=SESS().filter(function(l){return l.date>=start&&l.date<=end;}),minutes=logs.reduce(function(a,l){return a+(Number(l.min)||0);},0),days=new Set(logs.filter(function(l){return l.min>0;}).map(function(l){return l.date;}));var el=$('#kn-report');el.hidden=!el.hidden;el.textContent='Últimos 7 dias (todos os conteúdos): '+Math.round(minutes)+' min registrados · '+days.size+' dias com estudo · '+sessions.filter(function(l){return l.done;}).length+' sessões concluídas. O tempo não mede retenção.';return;}
-    if(a==='reveal'){var n=$('#kn-reference');n.innerHTML=window.EstudosKnowledge.markdown(noteOf(k))||'Nenhuma anotação ainda.';n.hidden=!n.hidden;b.textContent=n.hidden?'Comparar com minhas notas':'Ocultar notas';return;}
+    if(a==='reveal'){var n=$('#kn-reference');n.innerHTML=window.EstudosKnowledge.markdown(noteOf(k))||'Nenhuma anotação ainda.';n.hidden=!n.hidden;b.setAttribute('aria-expanded',String(!n.hidden));if(!n.hidden&&companionCurrent()==='lumi')n.insertAdjacentHTML('afterbegin','<span class="as-lantern" aria-hidden="true">'+EstudosCompanions.svg('lumi',companionLevel(),'light')+'</span>');b.textContent=n.hidden?'Comparar com minhas notas':'Ocultar notas';return;}
     if(a==='preview'){var n=$('#kn-preview');n.innerHTML=window.EstudosKnowledge.markdown(noteOf(k));n.hidden=!n.hidden;return;}
     if(a==='review'){scheduleRv('knowledge',k,t.subj,t.title,today(),true);save();render();toast('Revisões agendadas sem duplicação.');}
     if(a==='flow'){S.ui.wfTopic=k;TABS().plus='fluxo';save();render();}
-    if(a==='link'){var v=$('#kn-related').value;if(v&&v!==k&&S.topics.some(function(x){return String(x.id)===v;})){item.links=Array.isArray(item.links)?item.links:[];if(!item.links.includes(v))item.links.push(v);save();render();}}
+    if(a==='link'){var v=$('#kn-related').value;if(v&&v!==k&&S.topics.some(function(x){return String(x.id)===v;})){item.links=Array.isArray(item.links)?item.links:[];if(!item.links.includes(v)){item.links.push(v);save();render();var node=Array.from(document.querySelectorAll('[data-as-star]')).find(function(el){return el.dataset.id===v;});if(node){
+        node.classList.add('as-linked');
+        if (companionCurrent() === 'atlas') {
+          var line = Array.from(node.ownerSVGElement.querySelectorAll('[data-link-to]')).find(function (edge) { return edge.dataset.linkTo === v; });
+          if (line) line.classList.add('as-new-link');
+        }
+        node.focus({preventScroll:true});
+      }}}}
     if(a==='unlink'){item.links=(item.links||[]).filter(function(x){return x!==b.dataset.id;});save();render();}
     if(a==='goto'){S.ui.kTopic=b.dataset.id;save();render();}
-    if(a==='flash'){var f=$('#kn-front').value.trim(),back=$('#kn-back').value.trim();if(!f||!back){toast('Preencha frente e verso.');return;}FC().cards.push(fcNewCard(subjName(t.subj)+'::'+t.title,f,back,'conhecimento',{topicId:k}));save();render();toast('Flashcard criado.');}
+    if(a==='flash'){var f=$('#kn-front').value.trim(),back=$('#kn-back').value.trim();if(!f||!back){toast('Preencha frente e verso.');return;}FC().cards.push(fcNewCard(subjName(t.subj)+'::'+t.title,f,back,'conhecimento',{topicId:k}));delete item.draft;save();render();var saved=$('#as-card-status');saved.textContent=SAVEERR?'Falha ao salvar.':'Flashcard criado.';if(!SAVEERR&&companionCurrent()==='pixel')saved.insertAdjacentHTML('afterbegin',EstudosCompanions.svg('pixel',companionLevel(),'file'));studyTarget('#kn-front');}
   });
   /* ---------- início ---------- */
   load();
+  fcSeedRun();
   if (COMPACT) document.documentElement.classList.add('compact');
   render();
   timerInit();
