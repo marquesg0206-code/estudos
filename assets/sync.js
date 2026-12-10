@@ -10,9 +10,14 @@
   window.addEventListener('storage', e => {
     if(e.key==='estudos_soldado_pe_v1'||e.key===prefix+'session'||e.key===prefix+'base'){staleTab=true;status('Outra aba atualizou o app. Reabra esta aba antes de sincronizar.');}
   });
-  let session = read('session'), busy = false, message = '', pending = null;
+  let session = read('session'), busy = false, message = session ? (read('lastSuccess') || 'Pronto para sincronizar.') : '', pending = null;
   const choices = new Map();
-  const equal = (a,b) => JSON.stringify(a)===JSON.stringify(b);
+  function equal(a,b){
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+  }
   const object = v => v && typeof v==='object' && !Array.isArray(v);
   function merge(base, local, cloud, path) {
     if(equal(local,cloud)||equal(base,cloud))return local;
@@ -36,7 +41,7 @@
     }
     const signature=JSON.stringify([path,base,local,cloud]);
     if(choices.has(signature))return choices.get(signature)==='local'?local:cloud;
-    throw Object.assign(Error('Há duas versões. Compare em Metas → Backup.'),{conflict:{path,local,cloud,signature}});
+    throw Object.assign(Error('Há duas versões deste dado. Escolha qual deseja manter.'),{conflict:{path,local,cloud,signature}});
   }
   const state = () => window.__estudos.state();
   function snapshot(){
@@ -50,12 +55,20 @@
     for(const k of fields){if(k in data)updated[k]=data[k];else delete updated[k];}
     if(bk)updated.plus={...updated.plus,bk};
     localStorage.setItem('estudos_soldado_pe_v1',JSON.stringify(updated));
-    window.location.reload();
+
   }
   async function request(path,method,body,token){
-    const r=await fetch(url+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body)});
-    if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.msg||e.message||e.error_description||'Falha de conexão.');}
-    return r.json();
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),20000);
+    try {
+      const r=await fetch(url+path,{signal:controller.signal,method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body)});
+      if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.msg||e.message||e.error_description||'Falha de conexão.');}
+      return await r.json();
+    }catch(err){
+      if(controller.signal.aborted)throw Error('O servidor demorou para responder. Toque para tentar novamente.');
+      if(err instanceof TypeError)throw Error('Sem resposta do servidor. Confira a conexão e tente novamente.');
+      throw err;
+    }finally{clearTimeout(timeout);}
   }
   async function token(){
     if(session.expires_at*1000>Date.now()+60000)return session.access_token;
@@ -64,9 +77,10 @@
   }
   const editing=()=>state().timer?.active||document.activeElement?.matches('textarea,input:not([type=button]),[contenteditable=true]')||document.querySelector('#modal.open');
   async function sync(manual){
-    if(staleTab||busy||!session||!window.__estudos||document.hidden||(!manual&&(pending||editing())))return;
+    if(staleTab){if(manual)status('Outra aba atualizou os dados. Reabra o app e tente novamente.');return;}
+    if(busy||!session||!window.__estudos||document.hidden||(!manual&&(pending||editing())))return;
     if(!navigator.onLine){status('Offline · alterações neste aparelho.');return;}
-    busy=true;
+    busy=true;refreshButton();status('Sincronizando… Consultando a conta.');
     try{
       const auth=await token(), owner=session.user.id;
       if(read('owner')!==owner)throw Error('Esta conta não foi vinculada a este aparelho.');
@@ -77,6 +91,7 @@
       if(changed&&editing()){status('Aguardando o fim da edição ou da sessão de foco.');return;}
       let revision=remote?.revision||0;
       if(!remote||!equal(remote.state,next)){
+        status('Sincronizando… Enviando alterações.');
         const rows=remote?await request(endpoint+filter+'&revision=eq.'+revision,'PATCH',{revision:revision+1,state:next},auth):
           await request(endpoint,'POST',{owner,revision:1,state:next},auth);
         if(!rows.length)throw Error('Outro aparelho acabou de salvar. Tente novamente.');
@@ -89,26 +104,83 @@
         try{apply(next);write('base',{revision,state:next});}
         catch(e){if(previous)write('base',previous);throw e;}
       }else if(base?.revision!==revision||!equal(base?.state,next))write('base',{revision,state:next});
-      choices.clear();pending=null;status('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
+      choices.clear();pending=null;
+      const success='Sincronizado em '+new Date().toLocaleString('pt-BR');
+      write('lastSuccess',success);status(success);
+      if(changed)window.location.reload();
     }catch(e){pending=e.conflict||null;status(e.conflict?e.message:'Sincronização pendente · '+e.message);}
-    finally{busy=false;}
+    finally{busy=false;refreshButton();}
   }
-  function status(text){message=text;const el=document.getElementById('cloud-status');if(el)el.textContent=text;const box=document.getElementById('cloud-conflict');if(box){
-    box.hidden=!pending;if(pending)box.querySelector('pre').textContent=pending.path+'\n\nNeste aparelho:\n'+JSON.stringify(pending.local??'(removido)',null,2)+'\n\nNa conta:\n'+JSON.stringify(pending.cloud??'(removido)',null,2);
-  }}
+  function refreshButton(){
+    const b=document.querySelector('[data-cloud="sync"]');if(!b)return;
+    b.disabled=busy;b.textContent=busy?'Sincronizando…':'Sincronizar agora';b.setAttribute('aria-busy',String(busy));
+  }
+  const labels = {ans:'Questões respondidas',qs:'Questão',alts:'Alternativas da questão',txt:'Enunciado',l:'Letra',t:'Texto',f:'Imagem',fc:'Flashcards',cards:'Cartões',knowledge:'Conhecimento',workflow:'Fluxo de estudo',note:'Anotação',recall:'Recuperação de memória',logs:'Registros de estudo',sess:'Sessões',topic:'Assunto',topics:'Assuntos',title:'Título',subj:'Disciplina',date:'Data',ok:'Acerto',qid:'Identificador da questão',rev:'Revisões'};
+  function element(tag,text){
+    const node=document.createElement(tag);
+    if(text!==undefined)node.textContent=text;
+    return node;
+  }
+  function describe(value,field){
+    if(value===undefined)return element('p','Removido nesta versão');
+    if(value===null||value==='')return element('p','Sem valor');
+    if(field==='f' && typeof value==='string' && /^https?:\/\//i.test(value)){
+      const link=element('a','Abrir imagem da alternativa');link.href=value;link.target='_blank';link.rel='noopener noreferrer';return link;
+    }
+    if(Array.isArray(value)){
+      if(!value.length)return element('p','Lista vazia');
+      const list=element('ul');
+      for(const [index,item] of value.entries()){
+        const line=element('li');
+        if(field==='alts' && (typeof item==='string'||object(item))){
+          line.append(element('strong',String(item.l||String.fromCharCode(65+index))+'. '),element('span',typeof item==='string'?item:item.t||''));
+          if(item.f)line.append(element('br'),describe(item.f,'f'));
+        }else line.append(describe(item,''));
+        list.append(line);
+      }
+      return list;
+    }
+    if(object(value)){
+      const list=element('dl');
+      for(const [key,v] of Object.entries(value)){
+        const dd=element('dd');dd.append(describe(v,key));list.append(element('dt',labels[key]||key),dd);
+      }
+      return list;
+    }
+    return element('span',typeof value==='boolean'?(value?'Sim':'Não'):String(value));
+  }
+  function status(text){
+    message=text;
+    const el=document.getElementById('cloud-status');
+    if(el)el.textContent=text;
+    const box=document.getElementById('cloud-conflict');
+    if(!box)return;
+    box.hidden=!pending;
+    if(!pending){box.replaceChildren();return;}
+    const parts=pending.path.replace(/\[[^\]]*\]/g,'').split('.'),field=parts.at(-1);
+    box.replaceChildren(element('h4',labels[field]||labels[parts[0]]||'Dado de estudo'));
+    const grid=element('div');grid.className='sync-compare';
+    for(const [action,title,value] of [['local','Neste aparelho',pending.local],['remote','Na conta',pending.cloud]]){
+      const card=element('section'),content=element('div'),button=element('button',action==='local'?'Usar versão deste aparelho':'Usar versão da conta');
+      content.className='sync-value';content.tabIndex=0;content.setAttribute('aria-label','Conteúdo · '+title);
+      content.append(describe(value,field));button.className='btn ghost';button.dataset.cloud=action;
+      card.append(element('h5',title),content,button);grid.append(card);
+    }
+    box.append(grid);
+  }
   function panel(){
-    queueMicrotask(()=>status(message));
+    queueMicrotask(()=>{refreshButton();status(message);});
     return '<section class="panel w"><h3>Sincronizar aparelhos</h3><p class="muted">Use a mesma conta no tablet e no PC. O progresso é salvo online. PDFs ficam neste aparelho.</p>'+
       (session?'<button class="btn" data-cloud="sync">Sincronizar agora</button> <button class="btn ghost" data-cloud="out">Desconectar</button>':
       '<label class="f" for="cloud-email">E-mail</label><input class="inp" id="cloud-email" type="email" autocomplete="email"><label class="f" for="cloud-pass">Senha da conta de estudos</label><input class="inp" id="cloud-pass" type="password" autocomplete="current-password"><div class="row"><button class="btn" data-cloud="login">Entrar e sincronizar</button><button class="btn ghost" data-cloud="signup">Criar conta</button></div>')+
-      '<p id="cloud-status" role="status"></p><div id="cloud-conflict" hidden><pre style="white-space:pre-wrap;overflow:auto;max-height:260px"></pre><button class="btn ghost" data-cloud="local">Usar versão deste aparelho</button> <button class="btn ghost" data-cloud="remote">Usar versão da conta</button></div></section>';
+      '<p id="cloud-status" role="status"></p><div id="cloud-conflict" hidden></div></section>';
   }
   document.addEventListener('click',async e=>{
     const button=e.target.closest('[data-cloud]');if(!button||busy)return;
     const action=button.dataset.cloud;
     if(action==='sync')return sync(true);
     if(action==='local'||action==='remote'){if(pending){choices.set(pending.signature,action);pending=null;await sync(true);}return;}
-    if(action==='out'){write('session',null);session=null;choices.clear();pending=null;message='Desconectado.';window.__estudos.render();return;}
+    if(action==='out'){write('session',null);write('lastSuccess',null);session=null;choices.clear();pending=null;message='Desconectado.';window.__estudos.render();return;}
     const email=document.getElementById('cloud-email').value.trim(),password=document.getElementById('cloud-pass').value;
     if(!email||!password){status('Preencha o e-mail e a senha.');return;}
     busy=true;

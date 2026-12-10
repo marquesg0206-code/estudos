@@ -1,5 +1,5 @@
 /* App offline: sempre tenta a versão nova na internet; sem conexão, usa a cópia salva. */
-const CACHE = 'estudos-app-v16-sync';
+const CACHE = 'estudos-app-v16-2-sync';
 const SHELL = ['./assets/sync.js', './assets/interface.css', './assets/companions.js', './assets/workspace.js', './assets/workspace.css', './assets/knowledge.js', './assets/knowledge.css', './', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg', './icons/favicon.ico', './icons/apple-touch-icon.png'];
 const LIBS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 

@@ -95,3 +95,12 @@ html[data-skin="orbita"] .btn:not(:disabled):hover{transform:none;box-shadow:ins
  }
 }
 @keyframes study-connect{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+#cloud-conflict h4{margin:18px 0 10px}
+.sync-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.sync-compare section{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.sync-compare h5{margin:0;font-size:1rem;color:var(--ink)}
+.sync-value{flex:1;max-height:24rem;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.5}
+.sync-value ul,.sync-value dl,.sync-value dd,.sync-value p{list-style:none;margin:0;padding:0}
+.sync-value li+li,.sync-value dd+dt{padding-top:8px;margin-top:8px;border-top:1px solid var(--line)}
+.sync-value dt{color:var(--muted);font-size:.9em}
+.sync-compare button{align-self:flex-start}
