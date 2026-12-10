@@ -40,6 +40,7 @@
   });
   let session = read('session'), busy = false, message = session ? (read('lastSuccess') || 'Pronto para sincronizar.') : '', pending = null;
   const choices = new Map();
+  let preferAccount = false;
   function equal(a,b){
     if(a===b)return true;
     if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
@@ -68,6 +69,7 @@
       }
     }
     const signature=JSON.stringify([path,base,local,cloud]);
+    if(preferAccount)return cloud;
     if(choices.has(signature))return choices.get(signature)==='local'?local:cloud;
     throw Object.assign(Error('Há duas versões deste dado. Escolha qual deseja manter.'),{conflict:{path,local,cloud,signature}});
   }
@@ -124,6 +126,7 @@
       const [remote]=await request(endpoint+filter+'&select=revision,state','GET',undefined,auth);
       const local=snapshot(), next=remote?merge(base?.state,local,remote.state,''):local;
       const changed=!equal(next,local);
+      if(preferAccount&&changed)await checkpoint(owner,'before-account-merge',{state:local});
       if(changed&&editing()){status('Aguardando o fim da edição ou da sessão de foco.');return;}
       let revision=remote?.revision||0;
       if(!remote||!equal(remote.state,next)){
@@ -141,12 +144,12 @@
         if(changed)apply(next);
         write('base',nextSlot);
       }
-      choices.clear();pending=null;
+      choices.clear();preferAccount=false;pending=null;
       const success='Sincronizado em '+new Date().toLocaleString('pt-BR');
       try{write('lastSuccess',success);}catch{}
       status(success);
       if(changed)window.location.reload();
-    }catch(e){pending=e.conflict||null;status(e.name==='QuotaExceededError'?'Armazenamento do navegador cheio. Libere espaço no dispositivo e tente novamente. Preserve os dados do Estudos.':e.conflict?e.message:'Sincronização pendente · '+e.message);}
+    }catch(e){pending=e.conflict||null;status(e.name==='QuotaExceededError'?'Armazenamento do navegador cheio. Libere espaço no dispositivo e tente novamente. Preserve os dados do Estudos.':e.conflict?(choices.size?choices.size+' escolhas registradas. Ainda há diferenças para revisar.':e.message):'Sincronização pendente · '+e.message);}
     finally{busy=false;refreshButton();}
   }
   function refreshButton(){
@@ -204,7 +207,11 @@
       content.append(describe(value,field));button.className='btn ghost';button.dataset.cloud=action;
       card.append(element('h5',title),content,button);grid.append(card);
     }
-    box.append(grid);
+    const batch=element('button','Usar a conta nos conflitos restantes');
+    batch.className='btn ghost';batch.dataset.cloud='remote-all';
+    const help=element('p','O app combina os dados sem conflito e usa a versão da conta onde houver diferenças.');
+    help.className='muted';
+    box.append(grid,help,batch);
   }
   function panel(){
     queueMicrotask(()=>{refreshButton();status(message);});
@@ -217,8 +224,14 @@
     const button=e.target.closest('[data-cloud]');if(!button||busy)return;
     const action=button.dataset.cloud;
     if(action==='sync')return sync(true);
+    if(action==='remote-all'){
+      if(!pending||!window.confirm('Usar a versão da conta em todos os conflitos desta sincronização? As escolhas individuais já feitas serão substituídas.'))return;
+      preferAccount=true;pending=null;
+      try{await sync(true);}finally{preferAccount=false;}
+      return;
+    }
     if(action==='local'||action==='remote'){if(pending){choices.set(pending.signature,action);pending=null;await sync(true);}return;}
-    if(action==='out'){write('session',null);write('lastSuccess',null);session=null;choices.clear();pending=null;message='Desconectado.';window.__estudos.render();return;}
+    if(action==='out'){write('session',null);write('lastSuccess',null);session=null;choices.clear();preferAccount=false;pending=null;message='Desconectado.';window.__estudos.render();return;}
     const email=document.getElementById('cloud-email').value.trim(),password=document.getElementById('cloud-pass').value;
     if(!email||!password){status('Preencha o e-mail e a senha.');return;}
     busy=true;
