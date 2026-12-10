@@ -6,6 +6,34 @@
   const fields = ['topics','cards','logs','sess','fc','workflow','knowledge','ach','foco','plus','rev','ans','myqs','sim','red','subj','exam','seq'];
   const read = k => JSON.parse(localStorage.getItem(prefix+k) || 'null');
   const write = (k,v) => localStorage.setItem(prefix+k,JSON.stringify(v));
+  // Keep two bounded checkpoints. Publish the small slot pointer only after the
+  // IndexedDB transaction commits and the local study state can be applied.
+  function checkpoint(owner, slot, value){
+    return new Promise((resolve,reject)=>{
+      const open=indexedDB.open('estudos-sync-checkpoints',1);
+      open.onupgradeneeded=()=>open.result.createObjectStore('base');
+      open.onerror=()=>reject(open.error);
+      open.onsuccess=()=>{
+        const db=open.result;
+        const tx=db.transaction('base',value===undefined?'readonly':'readwrite');
+        const records=tx.objectStore('base'), key=[owner,slot];
+        const request=value===undefined?records.get(key):records.put(value,key);
+        tx.oncomplete=()=>{db.close();resolve(request.result);};
+        tx.onabort=()=>{db.close();reject(tx.error||new Error('Falha ao salvar a referência local.'));};
+      };
+    });
+  }
+  async function loadCheckpoint(owner){
+    const saved=read('base');
+    if(saved==null)return {slot:null,base:null};
+    if(saved===0||saved===1){
+      const base=await checkpoint(owner,saved);
+      return {slot:saved,base};
+    }
+    await checkpoint(owner,0,saved);
+    write('base',0);
+    return {slot:0,base:saved};
+  }
   let staleTab = false;
   window.addEventListener('storage', e => {
     if(e.key==='estudos_soldado_pe_v1'||e.key===prefix+'session'||e.key===prefix+'base'){staleTab=true;status('Outra aba atualizou o app. Reabra esta aba antes de sincronizar.');}
@@ -76,7 +104,14 @@
     write('session',session);return session.access_token;
   }
   const editing=()=>state().timer?.active||document.activeElement?.matches('textarea,input:not([type=button]),[contenteditable=true]')||document.querySelector('#modal.open');
-  async function sync(manual){
+  function sync(manual){
+    if(!navigator.locks)return runSync(manual);
+    return navigator.locks.request(prefix+'sync',{ifAvailable:true},lock=>{
+      if(lock)return runSync(manual);
+      if(manual)status('Outra sincronização está em andamento. Aguarde um instante.');
+    });
+  }
+  async function runSync(manual){
     if(staleTab){if(manual)status('Outra aba atualizou os dados. Reabra o app e tente novamente.');return;}
     if(busy||!session||!window.__estudos||document.hidden||(!manual&&(pending||editing())))return;
     if(!navigator.onLine){status('Offline · alterações neste aparelho.');return;}
@@ -84,7 +119,8 @@
     try{
       const auth=await token(), owner=session.user.id;
       if(read('owner')!==owner)throw Error('Esta conta não foi vinculada a este aparelho.');
-      const base=read('base'), endpoint='/rest/v1/estudos_sync', filter='?owner=eq.'+encodeURIComponent(owner);
+      const {slot,base}=await loadCheckpoint(owner);
+      const endpoint='/rest/v1/estudos_sync', filter='?owner=eq.'+encodeURIComponent(owner);
       const [remote]=await request(endpoint+filter+'&select=revision,state','GET',undefined,auth);
       const local=snapshot(), next=remote?merge(base?.state,local,remote.state,''):local;
       const changed=!equal(next,local);
@@ -98,17 +134,19 @@
         revision++;
       }
       if(staleTab||!equal(local,snapshot())||(changed&&editing())){status('Alterações locais pendentes.');return;}
-      if(changed){
-        // Persist the merged study state before advancing its reconciliation baseline.
-        const previous=read('base');
-        try{apply(next);write('base',{revision,state:next});}
-        catch(e){if(previous)write('base',previous);throw e;}
-      }else if(base?.revision!==revision||!equal(base?.state,next))write('base',{revision,state:next});
+      if(changed||base?.revision!==revision||!equal(base?.state,next)){
+        const nextSlot=slot===0?1:0;
+        await checkpoint(owner,nextSlot,{revision,state:next});
+        if(staleTab||!equal(local,snapshot())||(changed&&editing())){status('Alterações locais pendentes.');return;}
+        if(changed)apply(next);
+        write('base',nextSlot);
+      }
       choices.clear();pending=null;
       const success='Sincronizado em '+new Date().toLocaleString('pt-BR');
-      write('lastSuccess',success);status(success);
+      try{write('lastSuccess',success);}catch{}
+      status(success);
       if(changed)window.location.reload();
-    }catch(e){pending=e.conflict||null;status(e.conflict?e.message:'Sincronização pendente · '+e.message);}
+    }catch(e){pending=e.conflict||null;status(e.name==='QuotaExceededError'?'Armazenamento do navegador cheio. Libere espaço no dispositivo e tente novamente. Preserve os dados do Estudos.':e.conflict?e.message:'Sincronização pendente · '+e.message);}
     finally{busy=false;refreshButton();}
   }
   function refreshButton(){
@@ -192,6 +230,6 @@
     }catch(err){status(err.message);}finally{busy=false;}
     if(session)sync(true);
   });
-  function schedule(){if(navigator.locks)navigator.locks.request(prefix+'sync',{ifAvailable:true},lock=>lock&&sync(false));else sync(false);}
+  function schedule(){sync(false);}
   window.EstudosCloud={panel};setInterval(schedule,15000);window.addEventListener('online',schedule);window.addEventListener('focus',schedule);
 })();
