@@ -55,3 +55,10 @@ function svg(k,l,m){
 }
 root.EstudosCompanions={svg,level,levels,names};
 })(typeof window==='undefined'?globalThis:window);
+
+/* Optional WebGL companion layer. The SVG collection also works offline on its own. */
+if (typeof document !== 'undefined' && document.currentScript) {
+  const layer = document.createElement('script');
+  layer.src = new URL('companions-3d.js',document.currentScript.src).href;
+  document.head.appendChild(layer);
+}
