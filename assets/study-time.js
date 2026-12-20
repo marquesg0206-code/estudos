@@ -171,7 +171,7 @@ function createLedger() {
     }
     return {read,monthly};
   }
-  return {use,snapshot,invalidate(){dirty=true;}};
+  return {use,snapshot,days:()=>index,invalidate(){dirty=true;}};
 }
 if(typeof module!=='undefined' && module.exports) {
   module.exports={buildIndex,createLedger,split,sessionParts,tier,offset,weekStart,duration};
@@ -195,8 +195,74 @@ const ico={
 };
 const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ico[k]}"/></svg>`;
 const ledger=createLedger();
+const studyRoot=new URL('./studyicons/',document.currentScript.src);
+const stageHours=Object.freeze([0,1,2,5,8,10]);
+function stageFor(ms) {
+  let stage=0;
+  while(stage+1<stageHours.length && ms>=stageHours[stage+1]*3600000) stage++;
+  return stage;
+}
+const recordKey='estudos.daily-best.v1';
+let best={};
+try {best=JSON.parse(localStorage.getItem(recordKey))||{};} catch {}
+let previousIndex,previousDate,baseHours=0,dailyMs=0,actual=0,preview=null,earned=0,peakStage=0;
+const stages=window.StudyStages={
+  stageFor,stageHours,
+  get current(){return preview??actual;},
+  get preview(){return preview;},
+  get actual(){return actual;},
+  get record(){return peakStage;},
+  get ms(){return dailyMs;},
+  get points(){return earned;},
+  bestOn(k,ms){return Math.max(stageFor(ms),Number(best[k])||0);},
+  simulate(ms){
+    if(!new URLSearchParams(location.search).has('dev')) return;
+    preview=ms===null?null:stageFor(ms);
+    window.dispatchEvent(new CustomEvent('study-stage'));
+  }
+};
+function refreshStages(){
+  const state=window.__estudos.state(), date=today();
+  ledger.use(state);
+  const data=ledger.snapshot(),index=ledger.days(),old=actual,priorPoints=earned;
+  let changed=false;
+  function remember(k,total){
+    const level=stageFor(total);
+    if(level>(best[k]||0)){best[k]=level;changed=true;}
+    peakStage=Math.max(peakStage,Number(best[k])||0);
+  }
+  if(previousIndex!==index || date!==previousDate){
+    baseHours=0;
+    for(const [k,d] of index) if(k<=date){
+      remember(k,d.total);
+      if(k!==date) baseHours+=Math.min(6,d.total/3600000);
+    }
+    if(!previousIndex)for(const n of Object.values(best))peakStage=Math.max(peakStage,Number(n)||0);
+    previousIndex=index;
+  }
+  if(previousDate && date!==previousDate) remember(previousDate,data.read(previousDate).total);
+  dailyMs=data.read(date).total;
+  actual=stageFor(dailyMs);
+  remember(date,dailyMs);
+  if(changed)try{localStorage.setItem(recordKey,JSON.stringify(best));}catch{}
+  earned=100*Object.keys(state.ach||{}).length+25*Math.floor(baseHours+Math.min(6,dailyMs/3600000)+1e-8);
+  const up=previousDate===date && actual>old && preview===null;
+  const notify=old!==actual || previousDate!==date || earned!==priorPoints;
+  previousDate=date;
+  if(notify)window.dispatchEvent(new CustomEvent('study-stage',{detail:{up}}));
+}
+function initStudyIcons(){
+  refreshStages();
+  // Read Foco's live interval, never count elapsed ticks.
+  setInterval(()=>{if(!document.hidden){refreshStages();tick();}},1000);
+  document.addEventListener('visibilitychange',refreshStages);
+  const style=document.createElement('link'),script=document.createElement('script');
+  style.rel='stylesheet';style.href=new URL('studyicons.css',studyRoot);
+  script.src=new URL('studyicons.js',studyRoot);
+  document.head.append(style,script);
+}
 let page,root,selected=today(),month=monthOf(selected),view=1;
-let range=[offset(selected,-6),selected],lastDate=selected,refreshId;
+let range=[offset(selected,-6),selected],lastDate=selected;
 const query=s=>root.querySelector(s);
 const metric=(name,value,glyph)=>`<div><dt>${icon(glyph)}${name}</dt><dd>${value}</dd></div>`;
 function header(title,label,disableNext) {
@@ -234,8 +300,13 @@ function calendar(data) {
 function details(d) {
   const label=dayName(selected)+', '+long(selected)+(selected.slice(0,4)!==month.slice(0,4)?' de '+selected.slice(0,4):'');
   const title=`<h2 id="st-date" aria-live="polite">${label}</h2>`;
-  if(!d.total) return title+'<p class="st-empty">Nenhum estudo registrado neste dia.</p>';
+  if(!d.total){
+    const peak=stages.bestOn(selected,0);
+    return title+'<p class="st-empty">Nenhum estudo registrado neste dia.'+(peak?' Recorde do dia '+peak+'.':'')+'</p>';
+  }
   let notes=[];
+  const level=stageFor(d.total), peak=stages.bestOn(selected,d.total);
+  notes.push('Estágio do dia '+level+(peak>level?' · Recorde do dia '+peak:'')+'.');
   if(d.manual) notes.push('O total inclui '+compact(d.manual)+' sem horários registrados.');
   if(d.uncertain) notes.push('O histórico não permite confirmar o foco contínuo de todo o dia.');
   return title+`<dl class="st-metrics">
@@ -389,6 +460,8 @@ function tick() {
     return;
   }
   if(!state.timer?.running) return;
+  const note=query('.st-detail .st-note');
+  if(note && selected===current && view===1 && !note.textContent.startsWith('Estágio do dia '+actual)) query('.st-detail').innerHTML=details(ledger.snapshot().read(current));
   const data=ledger.snapshot();
   if(view!==1) {
     if(!query('.st-body').contains(document.activeElement) && new Date().getSeconds()===0) paint();
@@ -509,8 +582,8 @@ function trackTimer(state) {
 function attach() {
   const state=window.__estudos.state();
   trackTimer(state);
+  refreshStages();
   if(root?.isConnected) return;
-  clearInterval(refreshId);
   root=null;
   if(state.ui.page!=='ind') return;
   const original=page.querySelector('[data-pt="ind"]')?.closest('.sgm');
@@ -531,12 +604,12 @@ function attach() {
   root.addEventListener('change',rangeChange);
   palette();
   selectView(view);
-  refreshId=setInterval(tick,1000);
 }
 
 function init() {
   page=document.getElementById('page');
   if(!page || !window.__estudos || !window.DS) return;
+  initStudyIcons();
   new MutationObserver(attach).observe(page,{childList:true});
   new MutationObserver(palette).observe(document.documentElement,{
     attributes:true,attributeFilter:['data-theme','data-skin','data-family','data-surface','data-glass','style']

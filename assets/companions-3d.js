@@ -4,6 +4,7 @@
 'use strict';
 const meshURL = new URL('./companion-mesh.js', document.currentScript.src);
 const allowed = new Set(['pip','atlas','lumi','nox','pixel']);
+const lite = (navigator.hardwareConcurrency||8)<=4 || (navigator.deviceMemory||8)<=4;
 const media = matchMedia('(prefers-reduced-motion: reduce)');
 const zero = [0,0,0], identity = [0,0,0,1];
 const {sin,cos,PI} = Math;
@@ -33,10 +34,10 @@ function createRenderer(gl) {
     gl.deleteShader(s);
   }
   shader(gl.VERTEX_SHADER,`layout(location=0) in vec3 pos;layout(location=1) in vec3 nor;layout(location=2) in vec4 color;
-uniform vec4 view,q;uniform vec3 loc,scale,tint;out vec3 n,c;out float h;
+uniform float center;uniform vec4 view,q;uniform vec3 loc,scale,tint;out vec3 n,c;out float h;
 vec3 turn(vec3 p){float a=cos(view.x),b=sin(view.x),d=cos(view.y),e=sin(view.y);float z=p.z*a-p.x*b;return vec3(p.x*a+p.z*b,p.y*d-z*e,z*d+p.y*e);}
 vec3 rotate(vec3 p){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}
-void main(){vec3 v=(rotate(pos)+loc)*scale;h=v.y;v.y-=1.52;vec3 f=turn(v);gl_Position=vec4(f.xy*view.zw,-f.z*.29,1.);n=turn(rotate(nor)/scale);c=color.rgb;
+void main(){vec3 v=(rotate(pos)+loc)*scale;h=v.y;v.y-=center;vec3 f=turn(v);gl_Position=vec4(f.xy*view.zw,-f.z*.29,1.);n=turn(rotate(nor)/scale);c=color.rgb;
  if(tint.r>=0. && c.g>1.45*c.r && c.g>1.12*c.b) c=mix(c,tint*c.g/.48,.95);
 }`);
 shader(gl.FRAGMENT_SHADER,`precision highp float;in vec3 n,c;in float h;out vec4 frag;uniform float gloss;
@@ -52,7 +53,7 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
   gl.useProgram(program);
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.CULL_FACE);
-  const U = Object.fromEntries('view q loc scale gloss tint'.split(' ').map(k=>[k,gl.getUniformLocation(program,k)]));
+  const U = Object.fromEntries('view q loc scale gloss tint center'.split(' ').map(k=>[k,gl.getUniformLocation(program,k)]));
   const buffers = [], arrays = [];
   let nodes = [];
   function clear() {
@@ -85,7 +86,7 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
     }));
   }
   function render(state,t,now) {
-    const {key,mood,progress,animate,tint,bpm} = state;
+    const {key,mood,progress,animate,tint,bpm,stage} = state;
     const rest = mood==='rest', study = animate && !rest;
     const breath = .011*(1-cos(t*PI/2));
     const beat = (now-beatOrigin)*bpm*PI/30000;
@@ -96,17 +97,33 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
     };
     const adjust = gesture(5.4,1.7,9);
     const hug = rest ? 1 : gesture(2.5,3.4,8);
-    const face = rest?'Sono':progress>=1?'Estrelas':progress>=.5 || mood==='idle'?'Sorriso':'Foco';
+    const face = rest?'Sono':stage===5?'Estrelas':stage===2?'Sorriso':stage>=3?'Foco':progress>=1?'Estrelas':progress>=.5 || mood==='idle'?'Sorriso':'Foco';
     const yaw = (key==='pip'||key==='atlas'?.13:-.18) + .026*swing;
     gl.viewport(0,0,gl.canvas.width,gl.canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.uniform4f(U.view,yaw,.082,.564,.564);
+    const zoom=stage>=4?.447:stage>=3?.49:stage>=1?.525:.564;
+    gl.uniform1f(U.center,stage>=4?1.95:stage>=3?1.78:1.52);
+    gl.uniform4f(U.view,yaw,.082,zoom,zoom);
     gl.uniform3fv(U.tint,tint);
     gl.uniform3f(U.scale,1-.26*breath,1+breath,1-.26*breath);
     function draw(index,parentP,parentQ) {
       const {name,position,parts,children} = nodes[index];
       let p = position, q = identity;
       switch(name) {
+        case 'Caneta': q=axis(2,study?.066*sin(t*4):0);break;
+        case 'Nota': if(stage!==1)return;break;
+        case 'Livros': if(stage<2)return;break;
+        case 'Livros altos': if(stage<4)return;break;
+        case 'Atento': if(rest || (stage!==1 && stage!==3 && stage!==4))return;break;
+        case 'Animado': if(rest || (stage!==2 && stage!==5))return;break;
+        case 'Fogo': case 'Fogo alto':
+          if(rest || stage<3 || (stage===3)!==(name==='Fogo'))return;
+          q=axis(2,.09*sin(t*4));break;
+        case 'Centelhas extras': if(lite)return;
+        case 'Centelhas':
+          if(rest || stage<4)return;
+          p=plus(p,[0,.08*sin(t*3+(name==='Centelhas'?0:2)),0]);break;
+        case 'Aura': if(stage!==5)return;break;
         case 'Cabeca e fones': {
           const nod = study ? .5-.5*cos(beat) : 0;
           q = product(axis(2,rest?.12:.034*swing+(study?.067*sin(beat*.5):0)),axis(0,rest?.15:.083*nod));
@@ -273,7 +290,7 @@ function update(target,next) {
   if (!target && !host) return;
   const changed = target!==host, switchModel = !state || !next || next.key!==state.key;
   const redraw = changed || switchModel || next.mood!==state.mood || next.motion!==state.motion ||
-    next.bpm!==state.bpm || String(next.tint)!==String(state.tint) ||
+    next.stage!==state.stage || next.bpm!==state.bpm || String(next.tint)!==String(state.tint) ||
     (next.key==='pixel' && next.progress!==state.progress);
   if (changed || switchModel) {
     hide();
@@ -371,7 +388,8 @@ function mount() {
     const key = allowed.has(f.companion) ? f.companion : 'pip';
     const pomo = m.mode==='pomo' && m.pomo;
     const mood = !m.active ? 'idle' : m.running && (!pomo || pomo.phase==='focus') ? 'run' : 'rest';
-    const target = immersive ? (f.minimal ? null : focus.querySelector('#fo-char')) : collection?.querySelector('.as-art');
+    const useIcon=immersive?document.documentElement.classList.contains('si-active'):!!collection?.closest('.si-two');
+    const target = useIcon?null:immersive ? (f.minimal ? null : focus.querySelector('#fo-char')) : collection?.querySelector('.as-art');
     if (collection) {
       const motionBox = collection.querySelector('#ec-motion')?.closest('label');
       if (motionBox && !collection.querySelector('#ec-3d')) {
@@ -385,7 +403,7 @@ function mount() {
       }
       tempo(motionBox,enabled && !unavailable && key==='nox');
     }
-    tempo(focus.querySelector('#fo-phase'),enabled && !unavailable && key==='nox' && !f.minimal && mood==='run');
+    tempo(focus.querySelector('#fo-phase'),!useIcon && enabled && !unavailable && key==='nox' && !f.minimal && mood==='run');
     const track = enabled && target && key==='pixel' && mood==='run';
     if (track && !timer) timer = setInterval(sync,1000);
     if (!track && timer) { clearInterval(timer); timer = 0; }
@@ -400,8 +418,11 @@ function mount() {
       const seconds = api.dispSec();
       progress = pomo ? 1-seconds/(pomo.cfg.focus*60) : seconds/((m.goal || 60)*60);
     }
-    update(target,{key,tint,motion:f.companionMotion!==false,bpm,progress,mood});
+    const stage=window.StudyStages?.current||0;
+    target.dataset.dailyStage=stage;
+    update(target,{key,tint,stage,motion:f.companionMotion!==false,bpm,progress,mood});
   }
+  window.addEventListener('study-stage',sync);
   const observer = new MutationObserver(sync);
   observer.observe(page,{childList:true});
   observer.observe(focus,{childList:true,attributes:true,attributeFilter:['class']});

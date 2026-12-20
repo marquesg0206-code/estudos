@@ -210,11 +210,82 @@ function pack(group, transfer) {
   }
   return parts;
 }
+// Extra groups share the existing skeleton. Hidden levels incur no draw calls.
+function dailyGear(key){
+ const [cover,fire,x,y,z,lean,side]={
+   pip:['59896a','f8863c',.46,2.15,.96,.075,1],
+   atlas:['496aa8','55c8f5',.46,2.13,.91,-.06,1],
+   nox:['79689e','b084ff',.48,2.17,.76,.12,-1],
+   lumi:['b96049','fc6844',.46,2.11,.76,-.09,-1],
+   pixel:['34638f','44dadb',.41,2.05,.8,.01,-1]
+ }[key];
+ const head=groups.findIndex(a=>a.name.startsWith('Cabeca'));
+ const gold='ffd373',ivory='fff1c0',bx=side*1.16;
+ if(key==='nox'){
+   group('Partitura',[0,.44,.7]);
+   for(const s of S){
+     ball(cover,[s*.26,.44,.72],[.28,.26,.06],.19,[0,s*.24],16,8);
+     ball(ivory,[s*.25,.46,.76],[.25,.23,.055],.21,[0,s*.24],16,8);
+     for(let j=0;j<3;j++)line(cover,[[s*.08,.52-j*.061,.87],[s*.42,.54-j*.061,.79]],.01,3,6);
+   }
+ }
+ if(key!=='atlas'){
+   const px=key==='pixel'?1.03:.53,py=key==='pixel'?.48:.25,pz=key==='pixel'?.51:key==='pip'?1.04:.84;
+   group('Caneta',[px,py,pz]);
+   line(gold,[[px,py,pz],[px+.24,py+.44,pz]],.04,4,8);
+   line(cover,[[px-.035,py-.064,pz],[px,py,pz]],t=>.006+t*.034,4,8);
+   ball('ff997d',[px+.26,py+.47,pz],[.044,.065,.044],.5,[0,0,-.49],10,6);
+ }
+ group('Nota',[bx,.35,.86]);
+ ball(gold,[bx,.35,.86],[.22,.22,.025],.21,[0,0,-lean],12,6);
+ for(let j=0;j<2;j++)ball(cover,[bx,.41-.09*j,.89],[.14-.04*j,.012,.01],.5,[],10,5);
+ group('Livros',[bx,.05,.86]);
+ for(let j=0;j<5;j++){
+   if(j===2)group('Livros altos',[bx,.46,.86]);
+   const a=lean*(j%2?2:-1),c=[cover,fire,cover,gold,cover][j];
+   const pos=[bx+(j%2)*lean,.164+j*.219,.86];
+   ball(c,pos,[.39,.112,.31],.22,[0,a],16,8);
+   ball(ivory,add(pos,[.02,.0,.024]),[.38,.068,.31],.23,[0,a],16,8);
+ }
+ group('Atento',[0,y,z],head);
+ for(const s of S)line(key==='pixel'?'aceafe':key==='nox'?'fff1ff':'553537',[[s*(x-.105),y-.03,z],[s*(x+.1),y+.054,z-.042]],.026,6,6);
+ group('Animado',[0,y,z],head);
+ for(const s of S)star(gold,[s*(x+.19),y-.41,z+.05],.083);
+ for(const large of [false,true]){
+   const base=key==='nox'||key==='pixel'?3:2.64;
+   group(large?'Fogo alto':'Fogo',[0,base,.12],head);
+   const r=large?.46:.29;
+   function tongue(c,dx,h,d,slant){
+     ball(c,[dx,base+h,.17+d],[h*.68,h,h*.44],1,[],16,12,0,([x,y,z],t)=>[x*(1-.85*t)+slant*t*t,y,z*(1-.7*t)]);
+   }
+   tongue(fire,0,r,0,lean*1.7);
+   tongue(gold,.012,r*.66,r*.25,-lean*.8);
+   if(large)for(const s of S)tongue(fire,s*.22,.27,-.06,s*.115);
+ }
+ for(let j=0;j<2;j++){
+   group(j?'Centelhas extras':'Centelhas',[0,2,0]);
+   for(const s of S)star(j?fire:gold,[s*(j?1.47:1.23),j?1.47:2.64+s*lean,.27],j?.071:.111,s*.2);
+ }
+ group('Aura',[0,1.62,-.62]);
+ ring(fire,[0,1.62,-.62],1.61,1.61,.021);
+ if(key==='nox'){
+   // Crescent moon above the headphones.
+   line(gold,[[.96,3.27,.13],[.81,3.02,.13],[.93,2.85,.13],[1.14,2.9,.13]],t=>.085*sin(pi*t),16,8);
+ }else if(key==='pixel'){
+   for(let i=-1;i<=1;i++)ball(gold,[i*.19,2.54,.49],[.056,.06,.04],.19,[],10,6);
+ }else if(key==='lumi'){
+   for(let j=0;j<5;j++)ball('ffa595',[1.02+.12*sin(j*T/5),2.95+.12*cos(j*T/5),.2],[.07,.07,.06],1,[],10,6);
+   dot3(gold,1.02,2.95,.26,.074);
+ }else if(key==='atlas'){
+   for(const s of S)ring(gold,[s*.46,1.85,.91],.44,.45,.026,s*.122);
+ }else for(const s of S)for(let j=0;j<3;j++)ball(gold,[s*(1.06+.13*j),2.35-.17*j,.04],[.075,.19,.053],1,[0,0,-s*.6],12,6);
+}
 self.onmessage = ({data:key})=>{
   const build = {pip:()=>owl(true),atlas:()=>owl(false),nox,lumi,pixel};
   if (!Object.hasOwn(build,key)) return;
   build[key]();
   occlusion(groups.filter(g=>g.name!=='Folha').flatMap(g=>g.parts));
+  dailyGear(key);
   const transfer=[];
   const nodes=groups.map((group,i)=>({
     name:group.name,
