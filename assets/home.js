@@ -10,8 +10,8 @@ const date=()=>{const d=new Date();return [d.getFullYear(),pad(d.getMonth()+1),p
 const short=d=>d.slice(8)+'/'+d.slice(5,7);
 const subject=k=>plan.SUBJECTS.find(s=>s.k===k)?.name||k;
 const clockKey='estudos.home.clock';
-let chosen,day,shown,dialog,clockOn=false;
-try{clockOn=localStorage.getItem(clockKey)==='1'}catch{}
+let chosen,day,shown,dialog,clockOn=true;
+try{clockOn=localStorage.getItem(clockKey)!=='0'}catch{}
 const icons={
  play:'M7 4 20 12 7 20Z', arrow:'M5 12h14m-6-6 6 6-6 6',
  time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
@@ -75,8 +75,14 @@ function render(){
  tile('cards','Flashcards',queue()+' na fila','Abrir Cards','data-a="nav" data-p="cards"')+
  '<div class="hn-duo">'+tile('quiz','Questões e simulado',sim?'Simulado · '+short(sim.date):'Sem simulado agendado','','data-a="nav" data-p="sim"')+'<button class="hn-qs" data-a="nav" data-p="qs">Meta de '+(s.plus?.goal?.q??100)+' questões na semana'+icon('arrow')+'</button></div></div>'+
  '<div class="panel w hn-progress">'+progress()+'</div>';
+ const welcome=document.createElement('section');
+ welcome.className='panel w hn-welcome';
+ welcome.innerHTML='<button data-pf="open" aria-label="Editar perfil"><span class="hn-avatar"></span><span class="hn-person"><small>Bem-vindo,</small><span class="hn-sign"><b>'+esc(s.name||'Gabriel')+'</b><small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4"/></svg>editar</small></span></span></button><time id="hn-clock"><b></b><span></span></time>';
+ $('.hn-avatar',welcome).replaceChildren(...Array.from($('#avchip').childNodes,n=>n.cloneNode(true)));
+ block.prepend(welcome);
  page.replaceChildren(block);
- $('#hn-name').textContent='Olá, '+(s.name||'Gabriel').trim().split(/\s+/)[0];
+ $('#hn-hi').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+ updateClock();
 }
 function openList(mode){
  const s=app.state(),review=mode==='review',list=review?due(s):pending(s);
@@ -147,14 +153,21 @@ function sync(){
  if(p==='home'&&!$('#hn'))render();
  if(p==='ind')activity();
 }
+function updateClock(){
+ const time=$('#hn-clock'),now=new Date();
+ time.hidden=!clockOn;
+ if(!clockOn)return;
+ const hm=pad(now.getHours())+':'+pad(now.getMinutes());
+ if(time.firstChild.textContent!==hm)time.firstChild.textContent=hm;
+ time.lastChild.textContent=':'+pad(now.getSeconds());
+}
 function update(){
  if(!$('#hn')||document.hidden)return;
  if(day!==date())render();
- const time=$('#hn-clock');time.hidden=!clockOn;
- if(clockOn)time.textContent=new Date().toLocaleTimeString('pt-BR');
+ updateClock();
  if(app.foco.T().running&&new Date().getSeconds()%10===0)$('.hn-progress').innerHTML=progress();
 }
-$('.top').insertAdjacentHTML('afterbegin','<div id="hn-hi"><button id="hn-name" data-pf="open"></button><time id="hn-clock" hidden></time></div>');
+$('.top').insertAdjacentHTML('afterbegin','<div id="hn-hi"></div>');
 new MutationObserver(sync).observe(page,{childList:true});
 new MutationObserver(()=>{
  const sw=$('#ap-motion');
