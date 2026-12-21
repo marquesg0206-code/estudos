@@ -16,5 +16,9 @@ if (typeof document !== 'undefined' && document.currentScript) {
   style.href = new URL('study-time.css',base).href;
   const analysis = document.createElement('script');
   analysis.src = new URL('study-time.js',base).href;
-  document.head.append(style,analysis);
+  const home=document.createElement('script'), layout=document.createElement('link');
+  home.src=new URL('home.js',base).href;
+  layout.rel='stylesheet';
+  layout.href=new URL('home.css',base).href;
+  document.head.append(style,analysis,layout,home);
 }
