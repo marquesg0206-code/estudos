@@ -1,4 +1,4 @@
-/* Voo de Foco • etapa 1. Dados de aeroportos médios e grandes:
+/* Voo de Foco • etapa 2. Dados de aeroportos médios e grandes:
    https://ourairports.com/data/ (domínio público). */
 (()=>{
 'use strict';
@@ -55,7 +55,7 @@ const fmt=ms=>{let n=Math.ceil(ms/1000);return pad(Math.floor(n/60))+':'+pad(n%6
 const city=k=>ports.get(k)?.city||k;
 function lastPort(){
  const last=(state().sess||[]).filter(s=>s.flight?.status==='completed').sort((a,b)=>b.t1-a.t1)[0];
- return ports.has(last?.flight.to)?last.flight.to:'REC';
+ return ports.has(last?.flight.to)?last.flight.to:'JPA';
 }
 function read(){
  const f=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -72,34 +72,142 @@ function persist(next){
 }
 function message(error){const el=$('#vf-error');if(el)el.textContent=error.message||'Não foi possível salvar. Seu voo continua disponível.';}
 function render(view,body,back=false){
+ clearTimeout(departure);departure=null;anchor=null;
+ dialog.classList.remove('vf-depart');dialog.classList.toggle('vf-cabin',view==='cabin');
+ dialog.classList.toggle('vf-still',reduce());
  screen=view;clearInterval(timer);
  dialog.innerHTML='<div class="vf-wrap"><header>'+(back?button('back','‹'):'')+'<span>✈　Voo de Foco</span>'+button('close','Fechar')+'</header>'+body+'<div id="vf-error" role="alert"></div></div>';
  if(!dialog.open)dialog.showModal();
+ const backBtn=$('[data-vf=back]',dialog);if(backBtn)backBtn.setAttribute('aria-label','Voltar');
+ dialog.scrollTop=0;
 }
 function route(){
  if(flight)return resumePrompt();
  const list=routes(from),suggested=list.filter(d=>d.minutes===minutes);
  const options=minutes? (suggested.length?suggested:list.slice().sort((a,b)=>Math.abs(a.minutes-minutes)-Math.abs(b.minutes-minutes)).slice(0,3)):list;
- render('route','<p>Partida</p><h2>'+from+' · '+city(from)+'</h2>'+(from!=='REC'?button('home','Voltar para casa · REC'):'')+
+ render('route','<p>Partida</p><h2>'+from+' · '+city(from)+'</h2>'+(from!=='JPA'?button('home','Voltar para casa · JPA'):'')+
  '<p>Tempo de foco</p><div class="vf-times">'+[25,35,50,60,90,120,0].map(m=>'<button data-min="'+m+'" aria-pressed="'+(m===minutes)+'">'+(m?m+' min':'Livre')+'</button>').join('')+'</div>'+
  (!minutes?'<label>Minutos livres<input id="vf-custom" type="number" min="1" max="1440" value="45"></label>':'')+
  '<p>'+(minutes&&!suggested.length?'Rotas mais próximas · seu foco continua em '+minutes+' min':'Escolha o destino · duração estimada')+'</p><div class="vf-list">'+
  options.map(d=>'<button data-to="'+d.code+'"><b>'+d.code+'</b><span>'+d.city+'</span><small>'+d.km+' km · '+d.minutes+' min</small></button>').join('')+'</div><small>Dados de aeroportos · OurAirports</small>');
 }
-function itinerary(f){return '<div class="vf-route"><strong>'+f.from+'</strong><span>— ✈ —</span><strong>'+f.to+'</strong></div><p>'+city(f.from)+' → '+city(f.to)+' · '+f.km+' km · '+f.minutes+' min</p>';}
+function itinerary(f){return (f.seat?'<small>Assento '+esc(f.seat)+'</small>':'')+'<div class="vf-route"><strong>'+f.from+'</strong><span>— ✈ —</span><strong>'+f.to+'</strong></div><p>'+city(f.from)+' → '+city(f.to)+' · '+f.km+' km · '+f.minutes+' min</p>';}
+const colors=['#f8d883','#b9c9ff','#f1b5cc','#b3e5bc','#9ee6dc','#d3b9fb','#ffbf9b','#a6dcfa','#f8c7b7','#c7da91','#b9b9fc','#f7d2eb'];
+const symbols=[
+ 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ 'M3 9l9-6 9 6H3M5 12v6m7-6v6m7-6v6M2 21h20',
+ 'M12 3v18m-5 0h10M4 6h16M6 6l-4 9h8L6 6m12 0-4 9h8l-4-9',
+ 'M5 4h14v16H5zM9 8h6m-6 4h6m-6 4h4',
+ 'M12 2l9 4v6q-2 7-9 10-7-3-9-10V6zM8 12l3 3 5-6',
+ 'M5 4l14 16M19 4 5 20M4 7h4M6 5v4m10 9h5',
+ 'M3 4h18v13H3zM8 21h8m-4-4v4',
+ 'M4 18V8l8-5 8 5v10l-8 4-8-4zM4 8l8 5 8-5m-8 5v9',
+ 'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',
+ 'M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v6l3 2',
+ 'M4 6l2 2 4-5m3 4h8M4 16l2 2 4-5m3 4h8',
+ 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'
+];
+const glyph=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+symbols[i%12]+'"/></svg>';
+const preferences='estudos.flight.cabin.v1';
+let prefs={blur:false,extra:[]};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem(preferences))||{})}catch{}
+function storePrefs(){try{localStorage.setItem(preferences,JSON.stringify(prefs))}catch{message(Error('Preferência disponível só nesta sessão.'))}}
+function reduce(){return matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.motion==='reduced'}
+let selected,anchor,scrollTop=0,items=[],departure;
+function cabin(){
+ const row=(n,seat)=>'<div class="vf-row">'+seat('A')+seat('C')+'<span>'+n+'</span>'+seat('D')+seat('F')+'</div>';
+ let seats=row('',c=>'<b>'+c+'</b>');
+ for(let i=1;i<=30;i++){
+   const num=pad(i);
+   seats+=row(num,c=>'<button type="button" data-seat="'+num+c+'" aria-haspopup="dialog" aria-label="Assento '+num+c+'" aria-pressed="false"></button>');
+ }
+ render('cabin','<div class="vf-deck"><div class="vf-hull"><div class="vf-nose"><svg viewBox="0 0 210 70" aria-hidden="true"><path d="M7 62Q32 12 99 7V38Q48 39 7 62M203 62Q178 12 111 7V38Q162 39 203 62"/></svg></div>'+seats+'</div></div>'+
+ '<div class="vf-tools"><label><input id="vf-blur" type="checkbox" '+(prefs.blur?'checked':'')+'> Suavizar rolagem</label></div>'+
+ '<footer hidden><span></span>'+button('confirm','Confirmar',true)+'</footer>',true);
+ const header=$('header span',dialog);
+ header.textContent=choice.from+'  ✈  '+choice.to+'  ·  '+choice.minutes+' min';
+ const deck=$('.vf-deck',dialog),blur=$('#vf-blur');
+ blur.disabled=reduce();blur.onchange=()=>{prefs.blur=blur.checked;storePrefs()};
+ deck.scrollTop=scrollTop;
+ let last=scrollTop,time=performance.now(),idle;
+ deck.onscroll=()=>{
+   const now=performance.now();
+   if(anchor&&Math.abs(deck.scrollTop-Number(anchor.dataset.openY))>6)hidePop(false);
+   if(blur.checked&&!reduce()&&Math.abs(deck.scrollTop-last)>Math.max(26,(now-time)*1.6)){
+     deck.classList.add('vf-fast');clearTimeout(idle);idle=setTimeout(()=>deck.classList.remove('vf-fast'),100);
+   }
+   last=deck.scrollTop;time=now;
+ };
+ if(selected)paintSeat();
+}
+function hidePop(restore=true){
+ $('.vf-pop',dialog)?.remove();
+ if(anchor){anchor.removeAttribute('aria-expanded');if(restore)anchor.focus({preventScroll:true});}
+ anchor=null;
+}
+function paintSeat(){
+ const prev=$('[data-seat][aria-pressed=true]',dialog);
+ if(prev){prev.replaceChildren();prev.setAttribute('aria-pressed','false');prev.setAttribute('aria-label','Assento '+prev.dataset.seat)}
+ const b=$('[data-seat="'+selected.seat+'"]',dialog);
+ b.style.setProperty('--chip',colors[selected.i%12]);b.innerHTML=glyph(selected.i);
+ b.setAttribute('aria-pressed','true');b.setAttribute('aria-label','Assento '+selected.seat+', '+selected.name);
+ $('footer span',dialog).textContent=selected.seat+' · '+selected.name;
+ $('footer',dialog).hidden=false;
+}
+function placePop(){
+ const pop=$('.vf-pop',dialog);
+ if(!anchor||!pop)return;
+ const a=anchor.getBoundingClientRect(),h=pop.offsetHeight;
+ const x=Math.max(10,Math.min(innerWidth-pop.offsetWidth-10,a.left+a.width/2-pop.offsetWidth/2));
+ const y=Math.max(8,Math.min(innerHeight-h-8,a.bottom+h+14<=innerHeight?a.bottom+8:a.top-h-8));
+ pop.style.left=x+'px';pop.style.top=y+'px';pop.style.transformOrigin=(a.left+a.width/2-x)+'px '+(y>a.top?'top':'bottom');
+}
+window.addEventListener('resize',placePop);
+function openPop(b){
+ hidePop(false);anchor=b;b.dataset.openY=$('.vf-deck',dialog).scrollTop;b.setAttribute('aria-expanded','true');
+ const subjects=window.PLAN.SUBJECTS.filter(s=>s.k!=='SIM'&&s.k!=='RED');
+ items=subjects.map((s,i)=>({key:s.k,name:s.name,label:s.short||s.name,i:i%8}));
+ items.push({key:'SIM',name:'Revisão',i:9},{key:'SIM',name:'Questões',i:10},{key:'RED',name:'Redação',i:8});
+ for(const x of prefs.extra)if(window.PLAN.SUBJECTS.some(s=>s.k===x.key))items.push({...x,i:11});
+ const pop=document.createElement('section');pop.className='vf-pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Escolher matéria');
+ pop.innerHTML='<button data-vf="dismiss" aria-label="Fechar matérias">×</button><small>Assento · '+b.dataset.seat+'</small><h3>No que você vai focar?</h3><div class="vf-chips">'+
+ items.map((s,i)=>'<button data-chip="'+i+'" style="--chip:'+colors[s.i]+'" title="'+esc(s.name)+'">'+glyph(s.i)+esc(s.label||s.name)+'</button>').join('')+
+ '<button data-vf="add" aria-label="Criar outro foco">＋</button></div>';
+ dialog.append(pop);placePop();$('[data-chip]',pop).focus({preventScroll:true});
+}
+function custom(){
+ const pop=$('.vf-pop',dialog);
+ $('.vf-chips',pop).innerHTML='<label>Novo foco<input id="vf-name" maxlength="38" placeholder="Ex.: Leitura"></label><label>Registrar na matéria<select id="vf-link">'+window.PLAN.SUBJECTS.map(s=>'<option value="'+esc(s.k)+'">'+esc(s.name)+'</option>').join('')+'</select></label>'+button('create','Criar e selecionar',true);
+ placePop();$('#vf-name').focus();
+}
+function selectItem(item){
+ selected={...item,seat:anchor.dataset.seat};
+ hidePop();paintSeat();
+}
+function confirmCabin(){
+ if(!selected||departure)return;
+ scrollTop=$('.vf-deck').scrollTop;
+ hidePop(false);dialog.classList.add('vf-depart');
+ departure=setTimeout(()=>{
+   departure=null;
+   if(screen==='cabin'&&dialog.open)setup();
+ },reduce()?0:520);
+}
 function setup(){
- const subjects=window.PLAN.SUBJECTS;
- render('setup',itinerary(choice)+'<label>Matéria<select id="vf-sub">'+subjects.map(s=>'<option value="'+esc(s.k)+'" '+(subj===s.k?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>'+
+ render('setup',itinerary(choice)+'<p>Assento <b>'+selected.seat+'</b> · '+esc(selected.name)+'</p>'+
  '<label>Conteúdo opcional<input id="vf-topic" maxlength="200" value="'+esc(topic)+'" placeholder="O que você vai estudar?"></label><p>O tempo só começa quando você clicar em IR.</p>'+button('go','IR',true),true);
 }
 function start(){
  if(state().timer?.active)throw Error('Encerre a sessão em andamento antes de decolar.');
- subj=$('#vf-sub').value;topic=$('#vf-topic').value.trim();
- const subject=$('#vf-sub').selectedOptions[0]?.textContent;
- if(!subj)throw Error('Selecione uma matéria.');
- persist({...choice,id:'vf-'+crypto.randomUUID(),start:Date.now(),status:'flying',subj,subject,topic,seat:null,pauses:[]});
+ subj=selected.key;topic=$('#vf-topic').value.trim();
+ const subject=selected.name;
+ const detail=[subject,topic].filter(Boolean).join(' · ');
+ persist({...choice,id:'vf-'+crypto.randomUUID(),start:Date.now(),status:'flying',subj,subject,topic:detail,seat:selected.seat,pauses:[]});
  active();
 }
+dialog.addEventListener('pointerdown',e=>{
+ if(anchor&&!e.target.closest('.vf-pop,[data-seat]'))hidePop(false);
+});
 function resumePrompt(){
  if(!flight)return route();
  if(flight.end)return summary();
@@ -182,34 +290,46 @@ function save(form){
  render('saved','<p>Registrado em Foco · Sessões</p><h2>Voo salvo</h2><p>'+fmt(ms)+' de foco · '+f.travelled+' km · sequência de '+streak+' dia(s)</p>'+
  '<p>Que tal uma pausa de '+(ms>=50*MIN?10:5)+' minutos?</p>'+button('next','Próximo voo · '+from,true)+button('close','Encerrar'));
 }
-function close(){clearInterval(timer);dialog.close();mount();}
+function close(){clearTimeout(departure);departure=null;anchor=null;clearInterval(timer);dialog.close();mount();}
 function leave(){
  if(screen==='flying'){
    if(elapsed(flight,Date.now())>=flight.minutes*MIN)return land();
    render('exit','<h2>Encerrar antes do destino?</h2><p>O tempo estudado poderá ser salvo. O destino não contará como visitado.</p>'+button('land','Pousar agora',true)+button('continue','Voltar ao voo'),true);
  }else close();
 }
-dialog.addEventListener('cancel',e=>{e.preventDefault();leave()});
+dialog.addEventListener('cancel',e=>{e.preventDefault();if(anchor)hidePop();else if(screen==='cabin')route();else leave()});
 dialog.addEventListener('submit',e=>{
  e.preventDefault();try{save(e.target)}catch(err){message(err)}
 });
 dialog.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  try{
+   if(departure)return;
+   if(b.dataset.seat){openPop(b);return;}
+   if(b.dataset.chip!==undefined){selectItem(items[+b.dataset.chip]);return;}
    if(b.dataset.min!==undefined){minutes=+b.dataset.min;route();return;}
    if(b.dataset.to){
      const d=routes(from).find(x=>x.code===b.dataset.to),duration=minutes||Number($('#vf-custom').value);
      if(!Number.isInteger(duration)||duration<1||duration>1440)throw Error('Escolha entre 1 e 1440 minutos.');
-     choice={from,to:d.code,minutes:duration,km:d.km};setup();return;
+     choice={from,to:d.code,minutes:duration,km:d.km};selected=null;scrollTop=0;cabin();return;
    }
    switch(b.dataset.vf){
-     case 'home':from='REC';route();break;
+     case 'home':from='JPA';route();break;
      case 'next':topic='';route();break;
      case 'go':start();break;
      case 'resume':case 'continue':active();break;
      case 'toggle':toggle();break;
      case 'land':land();break;
-     case 'back':if(screen==='exit')active();else route();break;
+     case 'back':if(screen==='exit')active();else if(screen==='setup'){topic=$('#vf-topic').value;cabin();}else route();break;
+     case 'dismiss':hidePop();break;
+     case 'add':custom();break;
+     case 'create':{
+       const name=$('#vf-name').value.trim(),key=$('#vf-link').value;
+       if(!name){$('#vf-name').focus();return;}
+       if(!prefs.extra.some(x=>x.name===name&&x.key===key))prefs.extra.push({name,key});
+       storePrefs();selectItem({name,key,i:11});break;
+     }
+     case 'confirm':confirmCabin();break;
      case 'emergency':if(screen==='resume')screen='flying';leave();break;
      case 'later':close();break;
      case 'close':leave();break;
@@ -217,6 +337,19 @@ dialog.addEventListener('click',e=>{
  }catch(err){message(err)}
 });
 dialog.addEventListener('keydown',e=>{
+ if(screen==='cabin'){
+   const pop=$('.vf-pop',dialog);
+   if(pop&&e.key==='Tab'){
+     const nodes=pop.querySelectorAll('button,input,select'),first=nodes[0],last=nodes[nodes.length-1];
+     if(e.shiftKey&&e.target===first){e.preventDefault();last.focus()}
+     if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus()}
+   }
+   if(e.target.dataset.seat){
+     const seats=[...dialog.querySelectorAll('[data-seat]')],move={ArrowUp:-4,ArrowDown:4,ArrowLeft:-1,ArrowRight:1}[e.key];
+     if(move){e.preventDefault();seats[seats.indexOf(e.target)+move]?.focus()}
+   }
+   return;
+ }
  if(screen!=='flying'||e.repeat)return;
  if(e.code==='Space'){e.preventDefault();try{toggle()}catch(err){message(err)}}
  if(e.key.toLowerCase()==='f'){
