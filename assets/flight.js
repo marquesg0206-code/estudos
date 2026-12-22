@@ -1,4 +1,4 @@
-/* Voo de Foco • etapa 3. Dados de aeroportos médios e grandes:
+/* Voo de Foco • etapa 4. Dados de aeroportos médios e grandes:
    https://ourairports.com/data/ (domínio público). */
 (()=>{
 'use strict';
@@ -71,6 +71,36 @@ function persist(next){
  localStorage.setItem(KEY,JSON.stringify(next));flight=next;
 }
 function message(error){const el=$('#vf-error');if(el)el.textContent=error.message||'Não foi possível salvar. Seu voo continua disponível.';}
+const mapURL=new URL('flight-map.js',document.currentScript?.src||new URL('assets/flight.js',document.baseURI));
+let atlas,loader,hideTimer,lastSecond,hoverPort;
+function mapView(){
+ if(!dialog.open)return;
+ if(!window.createFlightMap){
+   if(loader)return;
+   loader=document.createElement('script');loader.src=mapURL.href;
+   loader.onload=()=>{if(window.createFlightMap)mapView()};
+   loader.onerror=()=>{loader.remove();loader=null};document.head.append(loader);return;
+ }
+ const f=screen==='route'?{from,to:hoverPort}:flight||choice||{from};
+ try{
+   if(!atlas){
+     const root=document.createElement('div');root.className='vf-atlas';dialog.prepend(root);
+     atlas=window.createFlightMap(root,ports,reduce);
+   }
+   atlas.show(f,screen,screen==='flying'?elapsed(f,Date.now()):0);
+ }catch{atlas?.destroy();atlas=null;$('.vf-atlas')?.remove()}
+}
+function reveal(){
+ if(screen!=='flying')return;
+ clearTimeout(hideTimer);dialog.classList.remove('vf-idle');
+ if(flight.status==='flying')hideTimer=setTimeout(()=>dialog.classList.add('vf-idle'),4000);
+}
+for(const type of ['pointermove','pointerdown','focusin','keydown'])dialog.addEventListener(type,reveal);
+for(const type of ['pointerover','focusin'])dialog.addEventListener(type,e=>{
+ if(screen!=='route')return;
+ const to=e.target.closest('[data-to]')?.dataset.to;
+ if(to&&hoverPort!==to){hoverPort=to;mapView()}
+});
 function render(view,body,back=false){
  clearTimeout(departure);departure=null;anchor=null;
  dialog.classList.remove('vf-depart');dialog.classList.toggle('vf-cabin',view==='cabin');
@@ -79,10 +109,12 @@ function render(view,body,back=false){
  dialog.classList.toggle('vf-boarding',view==='pass'||view==='setup');
  dialog.classList.toggle('vf-closed',view==='setup');
  screen=view;clearInterval(timer);
- dialog.innerHTML='<div class="vf-wrap"><header>'+(back?button('back','‹'):'')+'<span>✈　Voo de Foco</span>'+button('close','Fechar')+'</header>'+body+'<div id="vf-error" role="alert"></div></div>';
+ dialog.dataset.page=view;clearTimeout(hideTimer);dialog.classList.remove('vf-idle');hoverPort=null;
+ let wrap=$('.vf-wrap',dialog);if(!wrap){wrap=document.createElement('div');wrap.className='vf-wrap';dialog.append(wrap)}
+ wrap.innerHTML='<header>'+(back?button('back','‹'):'')+'<span>✈　Voo de Foco</span>'+button('close','Fechar')+'</header>'+body+'<div id="vf-error" role="alert"></div>';
  if(!dialog.open)dialog.showModal();
  const backBtn=$('[data-vf=back]',dialog);if(backBtn)backBtn.setAttribute('aria-label','Voltar');
- dialog.scrollTop=0;
+ dialog.scrollTop=0;wrap.scrollTop=0;mapView();
 }
 function route(){
  if(flight)return resumePrompt();
@@ -320,18 +352,24 @@ function resumePrompt(){
 }
 function active(){
  const paused=flight.status==='paused';
- render('flying',itinerary(flight)+'<h2>'+esc(flight.subject)+'</h2><p>'+esc(flight.topic)+'</p><div class="vf-time"></div><progress max="'+(flight.minutes*MIN)+'"></progress><p id="vf-info"></p>'+
- button('toggle',paused?'Continuar':'Pausar',true)+button('emergency','Encerrar voo'));
- timer=setInterval(tick,500);tick();
+ const control=(key,title,icon)=>'<button type="button" data-vf="'+key+'" aria-label="'+title+'" title="'+title+'">'+icon+'</button>';
+ render('flying','<div class="vf-tools-air">'+control('toggle',paused?'Continuar':'Pausar',paused?'▶':'Ⅱ')+control('center','Centralizar no avião','◎')+'</div>'+
+ '<div class="vf-stop">'+control('emergency','Encerrar voo','×')+'</div>'+
+ '<section class="vf-hud"><div class="vf-leg">'+flight.from+'　✈　'+flight.to+'　·　'+(flight.seat||'')+'</div><div class="vf-time"></div><div id="vf-info"></div><div class="vf-study">'+esc(flight.subject)+'</div></section>');
+ lastSecond=null;reveal();timer=setInterval(tick,100);tick();
 }
 function tick(){
  if(!flight||flight.end||screen!=='flying'||!dialog.open)return;
  const ms=elapsed(flight,Date.now()),total=flight.minutes*MIN;
- if(ms>=total){try{land()}catch(e){clearInterval(timer);message(e)}return;}
+ if(ms>=total){try{land()}catch(e){clearInterval(timer);message(e)}return}
  if(document.hidden)return;
- $('.vf-time',dialog).textContent=fmt(total-ms);
- $('progress',dialog).value=ms;
- $('#vf-info').textContent=(flight.status==='paused'?'Pausado':'Em voo')+' · '+Math.ceil(flight.km*(1-ms/total))+' km restantes';
+ atlas?.tick(ms);
+ const sec=Math.ceil((total-ms)/1000);
+ if(lastSecond===sec)return;
+ lastSecond=sec;
+ $('.vf-time',dialog).textContent=sec>=60?Math.ceil(sec/60)+' min':sec+' s';
+ const phase=flight.status==='paused'?'Pausado':ms<8000?'Decolagem':total-ms<16000?'Aproximação':'Em voo';
+ $('#vf-info').textContent=phase+' · '+Math.ceil(flight.km*(1-ms/total))+' km restantes';
 }
 function toggle(){
  const now=Date.now();
@@ -343,7 +381,7 @@ function toggle(){
 function land(){
  const result=finish(flight,Date.now());
  if(!result.focused)throw Error('Aguarde o início da contagem.');
- persist(result);summary();
+ persist(result);atlas?.tick(result.focused);summary();
 }
 
 function summary(){
@@ -394,7 +432,7 @@ function save(form){
  render('saved','<p>Registrado em Foco · Sessões</p><h2>Voo salvo</h2><p>'+fmt(ms)+' de foco · '+f.travelled+' km · sequência de '+streak+' dia(s)</p>'+
  '<p>Que tal uma pausa de '+(ms>=50*MIN?10:5)+' minutos?</p>'+button('next','Próximo voo · '+from,true)+button('close','Encerrar'));
 }
-function close(){clearTimeout(departure);departure=null;anchor=null;clearInterval(timer);dialog.close();mount();}
+function close(){clearTimeout(hideTimer);atlas?.destroy();atlas=null;clearTimeout(departure);departure=null;anchor=null;clearInterval(timer);dialog.close();mount();}
 function leave(){
  if(screen==='flying'){
    if(elapsed(flight,Date.now())>=flight.minutes*MIN)return land();
@@ -424,6 +462,7 @@ dialog.addEventListener('click',e=>{
      case 'board':setup();break;
      case 'go':start();break;
      case 'resume':case 'continue':active();break;
+     case 'center':atlas?.center();break;
      case 'toggle':toggle();break;
      case 'land':land();break;
      case 'back':if(screen==='exit')active();else if(screen==='setup'){topic=$('#vf-topic').value;pass('torn')}else if(screen==='torn')pass('stub');else if(screen==='stub')pass('ready');else if(screen==='pass')cabin();else route();break;
@@ -457,7 +496,7 @@ dialog.addEventListener('keydown',e=>{
    }
    return;
  }
- if(screen!=='flying'||e.repeat)return;
+ if(screen!=='flying'||e.repeat||e.target.matches('input,textarea'))return;
  if(e.code==='Space'){e.preventDefault();try{toggle()}catch(err){message(err)}}
  if(e.key.toLowerCase()==='f'){
    if(document.fullscreenElement)document.exitFullscreen().catch(message);
