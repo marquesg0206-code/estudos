@@ -423,7 +423,7 @@ async function style(signal){
  return s;
 }
 const credits='<a href="https://s2maps.eu/">Sentinel-2 cloudless by EOX IT Services GmbH</a> · Copernicus Sentinel 2020 (mod.) · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a><br><a href="https://openfreemap.org/">OpenFreeMap</a> · © <a href="https://openmaptiles.org/">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-window.createFlightMap=(root,ports,reduce)=>{
+window.createFlightMap=(root,ports,reduce,light)=>{
  root.innerHTML='<div class="vf-gl"></div><canvas aria-hidden="true"></canvas><div class="vf-shade"></div><div class="vf-credit"></div>';
  const surface=root.firstChild,canvas=surface.nextSibling,ctx=canvas.getContext('2d'),credit=root.lastChild;
  const abort=new AbortController(),on=(el,type,fn,opt={})=>el.addEventListener(type,fn,{...opt,signal:abort.signal});
@@ -442,7 +442,7 @@ window.createFlightMap=(root,ports,reduce)=>{
    old?.remove();surface.replaceChildren();attribution();draw();
  }
  async function online(){
-   if(!navigator.onLine||disposed||gl||pending)return;
+   if(light||!navigator.onLine||disposed||gl||pending)return;
    pending=true;
    const signal=abort.signal;
    try{
@@ -609,7 +609,45 @@ window.createFlightMap=(root,ports,reduce)=>{
  on(window,'resize',resize);on(window,'offline',fallback);on(window,'online',online);
  on(document,'visibilitychange',()=>{if(!document.hidden)resize()});
  attribution();resize();
+ function book(lines){
+   const box=root.parentNode?.querySelector('.vf-bookmap');
+   if(!box)return;
+   const sheet=document.createElement('canvas'),c=sheet.getContext('2d');
+   const W=sheet.width=840,H=sheet.height=380;
+   box.replaceChildren(sheet);
+   const paths=lines.map(({from,to,ratio})=>{
+     const route=arc(port(from),port(to));
+     return {from,to,ratio,pts:Array.from({length:65},(_,i)=>merc(route(i*ratio/64)))};
+   });
+   let west=1,east=0,north=1,south=0;
+   const include=([x,y])=>{west=Math.min(west,x);east=Math.max(east,x);north=Math.min(north,y);south=Math.max(south,y)};
+   if(!paths.length){include(merc([-70,-35]));include(merc([-32,6]))}
+   for(const path of paths)path.pts.forEach(include);
+   const scale=Math.min((W-90)/(east-west||.001),(H-85)/(south-north||.001),160000);
+   c.fillStyle='#112638';c.fillRect(0,0,W,H);c.save();
+   c.translate(W/2-scale*(west+east)/2,H/2-scale*(south+north)/2);c.scale(scale,scale);
+   c.fillStyle='#2a4946';c.strokeStyle='#799594';c.lineWidth=1/scale;
+   c.fill(continents,'evenodd');c.stroke(continents);c.strokeStyle='#507269';c.stroke(boundaries);
+   c.restore();
+   const xy=([x,y])=>[W/2+(x-(west+east)/2)*scale,H/2+(y-(north+south)/2)*scale];
+   const dots=new Map();
+   for(const {from,to,pts,ratio} of paths){
+     c.beginPath();for(const p of pts)c.lineTo(...xy(p));
+     c.setLineDash(ratio<1?[7,6]:[]);c.strokeStyle=ratio<1?'#afc9d9':'#ffedb4';c.lineWidth=2.4;c.stroke();
+     dots.set(from,pts[0]);if(ratio===1)dots.set(to,pts[64]);
+   }
+   const placed=[];c.font='bold 24px Consolas,monospace';
+   for(const [code,p] of dots){
+     const [x,y]=xy(p);
+     c.fillStyle='#ffce47';c.beginPath();c.arc(x,y,6,0,7);c.fill();
+     const tx=x>W-96?x-69:x+13;
+     if(placed.some(([a,b])=>Math.abs(a-tx)<65&&Math.abs(b-y)<30))continue;
+     placed.push([tx,y]);c.fillStyle='#0b1621';c.fillRect(tx-4,y-16,56,32);
+     c.fillStyle='#ffdc80';c.fillText(code,tx,y+8);
+   }
+ }
  return {
+   book,
    show(f,page,ms=0){
      set(f);view=page==='summary'&&f.status==='completed'?{page:'landed',ms:f.focused,total:f.minutes*60000}:{page,ms,total:f.minutes*60000||0};auto=true;draw();
      if(!gl&&at)online();

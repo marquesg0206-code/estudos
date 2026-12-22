@@ -179,3 +179,19 @@
 #vf[data-page=pass] .vf-frame{padding-bottom:14px}
 #vf[data-page=route] .vf-wrap{justify-self:start;margin-left:clamp(24px,7vw,150px)}
 @media(max-width:850px){#vf[data-page=route] .vf-wrap{justify-self:center;margin-left:0}}
+
+#vf .vf-options,#vf .vf-stats{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+#vf .vf-options button,#vf .vf-stop [data-vf=sound]{padding:8px 10px;border-radius:24px;font:500 12px system-ui;width:auto}
+#vf .vf-stop{justify-items:end}
+#vf .vf-stats div{display:grid;text-align:center;flex:1;min-width:78px;padding:10px 2px;border:1px solid #ffffff20;border-radius:14px;background:#ffffff08}
+#vf .vf-stats b{font:600 21px Consolas,monospace;color:#ffe293}
+#vf .vf-bookmap canvas{display:block;width:100%;border-radius:15px;margin-bottom:6px}
+#vf .vf-history details{border-top:1px solid #ffffff21;padding:13px 0;overflow-wrap:anywhere}
+#vf .vf-history{margin-top:14px}
+#vf .vf-history summary{cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:5px}
+#vf .vf-history summary span{font-variant-numeric:tabular-nums}
+#vf .vf-history summary small{grid-column:1/-1}
+#vf .vf-history summary b:before{content:'› ';color:#ffe293}
+#vf .vf-history details[open] summary b:before{content:'⌄ '}
+#vf.vf-still .vf-pop{backdrop-filter:none;background:#302e39}
+#vf.vf-still .vf-hull{filter:none}

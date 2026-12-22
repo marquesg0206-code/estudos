@@ -1,4 +1,4 @@
-/* Voo de Foco • etapa 4. Dados de aeroportos médios e grandes:
+/* Voo de Foco • etapa 5. Dados de aeroportos médios e grandes:
    https://ourairports.com/data/ (domínio público). */
 (()=>{
 'use strict';
@@ -70,9 +70,9 @@ function persist(next){
  next.revision=(next.revision||0)+1;
  localStorage.setItem(KEY,JSON.stringify(next));flight=next;
 }
-function message(error){const el=$('#vf-error');if(el)el.textContent=error.message||'Não foi possível salvar. Seu voo continua disponível.';}
+function message(error){if(error.name==='QuotaExceededError')error=Error('Espaço local insuficiente. Exporte um backup do Estudos antes de continuar.');const el=$('#vf-error');if(el)el.textContent=error.message||'Não foi possível salvar. Seu voo continua disponível.';}
 const mapURL=new URL('flight-map.js',document.currentScript?.src||new URL('assets/flight.js',document.baseURI));
-let atlas,loader,hideTimer,lastSecond,hoverPort;
+let journalLines=[],atlas,loader,hideTimer,lastSecond,hoverPort;
 function mapView(){
  if(!dialog.open)return;
  if(!window.createFlightMap){
@@ -85,9 +85,10 @@ function mapView(){
  try{
    if(!atlas){
      const root=document.createElement('div');root.className='vf-atlas';dialog.prepend(root);
-     atlas=window.createFlightMap(root,ports,reduce);
+     atlas=window.createFlightMap(root,ports,reduce,!!prefs.light);
    }
    atlas.show(f,screen,screen==='flying'?elapsed(f,Date.now()):0);
+   if(screen==='journal')atlas.book(journalLines);
  }catch{atlas?.destroy();atlas=null;$('.vf-atlas')?.remove()}
 }
 function reveal(){
@@ -116,11 +117,77 @@ function render(view,body,back=false){
  const backBtn=$('[data-vf=back]',dialog);if(backBtn)backBtn.setAttribute('aria-label','Voltar');
  dialog.scrollTop=0;wrap.scrollTop=0;mapView();
 }
+let audio,noise;
+function hush(){
+ if(noise){noise.stop();noise.disconnect();noise=null}
+}
+function sound(cue){
+ hush();
+ if(prefs.muted)return;
+ try{
+   if(!audio&&(!cue&&screen!=='flying'))return;
+   if(!audio)audio=new AudioContext();
+   if(audio.state==='suspended')audio.resume().catch(()=>{});
+   const start=audio.currentTime;
+   if(cue){
+     for(const [i,hz] of (cue==='land'?[784,523]:[523,784]).entries()){
+       const tone=audio.createOscillator(),vol=audio.createGain(),t=start+i*.19;
+       tone.frequency.value=hz;vol.gain.setValueAtTime(0,t);
+       vol.gain.linearRampToValueAtTime(.065,t+.025);vol.gain.exponentialRampToValueAtTime(.0001,t+.76);
+       tone.connect(vol).connect(audio.destination);tone.start(t);tone.stop(t+.8);
+     }
+   }
+   if(screen!=='flying'||flight?.status!=='flying'||cue==='land')return;
+   const buf=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),data=buf.getChannelData(0);
+   let level=0;
+   for(let i=0;i<data.length;i++){
+     level=.975*level+.025*(Math.random()*2-1);
+     data[i]=level*Math.min(1,i/500,(data.length-i)/500);
+   }
+   noise=audio.createBufferSource();noise.buffer=buf;noise.loop=true;
+   const gain=audio.createGain();gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.21,start+1.2);
+   noise.connect(gain).connect(audio.destination);noise.start();
+ }catch{hush()}
+}
+function stopAudio(){hush();audio?.close().catch(()=>{});audio=null}
+function audioButton(){return '<button class="btn ghost" data-vf="sound" type="button">'+(prefs.muted?'Som desligado':'Som ligado')+'</button>'}
+function journal(){
+ const flights=(state().sess||[]).filter(s=>s.kind==='flight'&&ports.has(s.flight?.from)&&ports.has(s.flight?.to)).map(s=>s.flight).sort((a,b)=>b.start-a.start);
+ const done=flights.filter(f=>f.status==='completed');
+ const visited=new Set(done.flatMap(f=>[f.from,f.to]));
+ const km=flights.reduce((sum,f)=>sum+(Number(f.travelled) || (f.status==='completed'?f.km:0)),0);
+ const lines=new Map();
+ for(const f of flights){
+   const key=f.from+f.to;
+   const ratio=f.status==='completed'?1:Math.min(.999,Math.max(0,f.focused/(f.minutes*MIN)));
+   if(!lines.has(key)||lines.get(key).ratio<ratio)lines.set(key,{from:f.from,to:f.to,ratio});
+ }
+ const stat=(n,label)=>'<div><b>'+n.toLocaleString('pt-BR')+'</b><small>'+label+'</small></div>';
+ render('journal','<h2>Diário de bordo</h2><div class="vf-stats">'+stat(done.length,'Pousos')+stat(km,'km voados')+stat(visited.size,'Aeroportos')+'</div>'+
+ '<div class="vf-bookmap" aria-label="Rotas voadas" role="img"></div>'+
+ (flights.length?'<small>Tracejado indica trecho interrompido · Natural Earth</small>':'<p>Seu primeiro voo aparecerá aqui depois de salvo.</p>')+
+ '<div class="vf-history"></div>',true);
+ const list=$('.vf-history');let limit=0;
+ function more(){
+   list.querySelector('button')?.remove();
+   for(const f of flights.slice(limit,limit+24)){
+     const item=document.createElement('details');
+     item.innerHTML='<summary><b>'+f.from+' → '+f.to+'</b><span>'+fmt(f.focused)+'</span><small>'+new Date(f.start).toLocaleDateString('pt-BR')+' · '+esc(f.subject)+(f.status==='completed'?'':' · Interrompido')+'</small></summary>'+
+       '<p>'+city(f.from)+' → '+city(f.to)+' · '+(f.travelled??f.km)+' km · '+esc(f.seat||'')+'</p><p>'+esc(f.topic)+' · '+(f.pauses?.length||0)+' pausa(s)</p>'+(f.note?'<p>'+esc(f.note)+'</p>':'');
+     list.append(item);
+   }
+   limit+=24;
+   if(limit<flights.length){
+     const b=document.createElement('button');b.textContent='Mostrar mais';b.onclick=more;list.append(b);
+   }
+ }
+ more();journalLines=[...lines.values()];atlas?.book(journalLines);
+}
 function route(){
  if(flight)return resumePrompt();
  const list=routes(from),suggested=list.filter(d=>d.minutes===minutes);
  const options=minutes? (suggested.length?suggested:list.slice().sort((a,b)=>Math.abs(a.minutes-minutes)-Math.abs(b.minutes-minutes)).slice(0,3)):list;
- render('route','<p>Partida</p><h2>'+from+' · '+city(from)+'</h2>'+(from!=='JPA'?button('home','Voltar para casa · JPA'):'')+
+ render('route','<div class="vf-options">'+button('journal','Diário de bordo')+audioButton()+button('light',prefs.light?'Modo leve ligado':'Modo leve')+'</div><p>Partida</p><h2>'+from+' · '+city(from)+'</h2>'+(from!=='JPA'?button('home','Voltar para casa · JPA'):'')+
  '<p>Tempo de foco</p><div class="vf-times">'+[25,35,50,60,90,120,0].map(m=>'<button data-min="'+m+'" aria-pressed="'+(m===minutes)+'">'+(m?m+' min':'Livre')+'</button>').join('')+'</div>'+
  (!minutes?'<label>Minutos livres<input id="vf-custom" type="number" min="1" max="1440" value="45"></label>':'')+
  '<p>'+(minutes&&!suggested.length?'Rotas mais próximas · seu foco continua em '+minutes+' min':'Escolha o destino · duração estimada')+'</p><div class="vf-list">'+
@@ -147,7 +214,7 @@ const preferences='estudos.flight.cabin.v1';
 let prefs={blur:false,extra:[]};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(preferences))||{})}catch{}
 function storePrefs(){try{localStorage.setItem(preferences,JSON.stringify(prefs))}catch{message(Error('Preferência disponível só nesta sessão.'))}}
-function reduce(){return matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.motion==='reduced'}
+function reduce(){return prefs.light||matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.motion==='reduced'}
 let selected,anchor,scrollTop=0,items=[],departure;
 function cabin(){
  const row=(n,seat)=>'<div class="vf-row">'+seat('A')+seat('C')+'<span>'+n+'</span>'+seat('D')+seat('F')+'</div>';
@@ -339,7 +406,7 @@ function start(){
  const subject=selected.name;
  const detail=[subject,topic].filter(Boolean).join(' · ');
  persist({...choice,id:'vf-'+crypto.randomUUID(),start:Date.now(),status:'flying',subj,subject,topic:detail,seat:selected.seat,pauses:[]});
- active();
+ active('takeoff');
 }
 dialog.addEventListener('pointerdown',e=>{
  if(anchor&&!e.target.closest('.vf-pop,[data-seat]'))hidePop(false);
@@ -350,13 +417,13 @@ function resumePrompt(){
  if(elapsed(flight,Date.now())>=flight.minutes*MIN)return land();
  render('resume',itinerary(flight)+'<h2>Retomar seu voo?</h2><p>'+esc(flight.subject)+' · '+fmt(elapsed(flight,Date.now()))+' de foco</p>'+button('resume','Retomar voo',true)+button('emergency','Encerrar antes do destino')+button('later','Decidir depois'));
 }
-function active(){
+function active(cue){
  const paused=flight.status==='paused';
  const control=(key,title,icon)=>'<button type="button" data-vf="'+key+'" aria-label="'+title+'" title="'+title+'">'+icon+'</button>';
  render('flying','<div class="vf-tools-air">'+control('toggle',paused?'Continuar':'Pausar',paused?'▶':'Ⅱ')+control('center','Centralizar no avião','◎')+'</div>'+
- '<div class="vf-stop">'+control('emergency','Encerrar voo','×')+'</div>'+
+ '<div class="vf-stop">' +control('emergency','Encerrar voo','×')+audioButton()+'</div>'+
  '<section class="vf-hud"><div class="vf-leg">'+flight.from+'　✈　'+flight.to+'　·　'+(flight.seat||'')+'</div><div class="vf-time"></div><div id="vf-info"></div><div class="vf-study">'+esc(flight.subject)+'</div></section>');
- lastSecond=null;reveal();timer=setInterval(tick,100);tick();
+ sound(cue);lastSecond=null;reveal();timer=setInterval(tick,prefs.light?500:100);tick();
 }
 function tick(){
  if(!flight||flight.end||screen!=='flying'||!dialog.open)return;
@@ -381,7 +448,7 @@ function toggle(){
 function land(){
  const result=finish(flight,Date.now());
  if(!result.focused)throw Error('Aguarde o início da contagem.');
- persist(result);atlas?.tick(result.focused);summary();
+ persist(result);if(screen==='flying')sound('land');atlas?.tick(result.focused);summary();
 }
 
 function summary(){
@@ -396,6 +463,41 @@ function summary(){
  form.oninput=()=>{
    try{persist({...flight,draft:Object.fromEntries(new FormData(form))})}catch(e){message(e)}
  };
+}
+// Uma cópia verificada no IndexedDB evita duplicar os baralhos no localStorage.
+const backupRef='indexeddb:estudos-flight/backup/v1';
+async function flightBackup(raw){
+ const legacy=localStorage.getItem(BACKUP);
+ const db=await new Promise((resolve,reject)=>{
+   const op=indexedDB.open('estudos-flight',1);
+   op.onupgradeneeded=()=>op.result.createObjectStore('backup');
+   op.onerror=()=>reject(op.error);op.onsuccess=()=>resolve(op.result);
+ });
+ const access=value=>new Promise((resolve,reject)=>{
+   const tx=db.transaction('backup',value?'readwrite':'readonly'),store=tx.objectStore('backup');
+   const op=value?store.add(value,'v1'):store.get('v1');
+   tx.oncomplete=()=>resolve(op.result);
+   tx.onabort=()=>reject(tx.error||Error('Não foi possível verificar o backup local.'));
+ });
+ try{
+   const prior=await access();
+   if(!prior){
+     const value=legacy&&legacy!==backupRef?legacy:raw;
+     await access(value);
+     if(await access()!==value)throw Error('Não foi possível verificar o backup local.');
+   }else if(legacy&&legacy!==backupRef&&legacy!==prior)return;
+   if(legacy!==backupRef&&localStorage.getItem(BACKUP)===legacy)localStorage.setItem(BACKUP,backupRef);
+ }finally{db.close()}
+}
+if((localStorage.getItem(BACKUP)||'').length>50000)flightBackup().catch(()=>{});
+let saving=false;
+async function commitFlight(form){
+ if(saving||!flight?.end)return;
+ const id=flight.id;saving=true;
+ try{
+   await flightBackup(localStorage.getItem(MAIN)||JSON.stringify(state()));
+   if(form.isConnected&&dialog.open&&flight?.id===id)save(form);
+ }catch(e){message(e)}finally{saving=false}
 }
 function save(form){
  const fields=new FormData(form),match=/^(\d{1,4}):([0-5]\d)$/.exec(fields.get('duration').trim());
@@ -422,7 +524,7 @@ function save(form){
  if(raw&&['logs','sess','cards','topics','ans'].some(k=>JSON.stringify(disk[k]||[])!==JSON.stringify(s[k]||[])))
    throw Error('Os registros mudaram em outra janela. Reabra o app para recuperar o voo.');
  const next={...s,sess:[...(s.sess||[]),session],logs:[...s.logs,...logs]};
- if(!localStorage.getItem(BACKUP))localStorage.setItem(BACKUP,raw||JSON.stringify(s));
+
  localStorage.setItem(MAIN,JSON.stringify(next));
  s.sess=next.sess;s.logs=next.logs;
  localStorage.removeItem(KEY);flight=null;from=lastPort();
@@ -432,16 +534,16 @@ function save(form){
  render('saved','<p>Registrado em Foco · Sessões</p><h2>Voo salvo</h2><p>'+fmt(ms)+' de foco · '+f.travelled+' km · sequência de '+streak+' dia(s)</p>'+
  '<p>Que tal uma pausa de '+(ms>=50*MIN?10:5)+' minutos?</p>'+button('next','Próximo voo · '+from,true)+button('close','Encerrar'));
 }
-function close(){clearTimeout(hideTimer);atlas?.destroy();atlas=null;clearTimeout(departure);departure=null;anchor=null;clearInterval(timer);dialog.close();mount();}
+function close(){stopAudio();clearTimeout(hideTimer);atlas?.destroy();atlas=null;clearTimeout(departure);departure=null;anchor=null;clearInterval(timer);dialog.close();mount();}
 function leave(){
  if(screen==='flying'){
    if(elapsed(flight,Date.now())>=flight.minutes*MIN)return land();
    render('exit','<h2>Encerrar antes do destino?</h2><p>O tempo estudado poderá ser salvo. O destino não contará como visitado.</p>'+button('land','Pousar agora',true)+button('continue','Voltar ao voo'),true);
  }else close();
 }
-dialog.addEventListener('cancel',e=>{e.preventDefault();if(anchor)hidePop();else if(screen==='cabin')route();else leave()});
+dialog.addEventListener('cancel',e=>{e.preventDefault();if(anchor)hidePop();else if(screen==='cabin'||screen==='journal')route();else leave()});
 dialog.addEventListener('submit',e=>{
- e.preventDefault();try{save(e.target)}catch(err){message(err)}
+ e.preventDefault();commitFlight(e.target);
 });
 dialog.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -456,6 +558,9 @@ dialog.addEventListener('click',e=>{
      choice={from,to:d.code,minutes:duration,km:d.km};selected=null;scrollTop=0;cabin();return;
    }
    switch(b.dataset.vf){
+     case 'sound':prefs.muted=!prefs.muted;storePrefs();if(prefs.muted)stopAudio();else if(screen==='flying')sound();b.textContent=prefs.muted?'Som desligado':'Som ligado';break;
+     case 'light':prefs.light=!prefs.light;storePrefs();atlas?.destroy();atlas=null;route();break;
+     case 'journal':journal();break;
      case 'home':from='JPA';route();break;
      case 'next':topic='';route();break;
      case 'check':checkIn();break;

@@ -40,7 +40,7 @@
   });
   let session = read('session'), busy = false, message = session ? (read('lastSuccess') || 'Pronto para sincronizar.') : '', pending = null;
   const choices = new Map();
-  let preferAccount = false;
+  let preferAccount = false, reviewCopy=null;
   function equal(a,b){
     if(a===b)return true;
     if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
@@ -71,7 +71,7 @@
     const signature=JSON.stringify([path,base,local,cloud]);
     if(preferAccount)return cloud;
     if(choices.has(signature))return choices.get(signature)==='local'?local:cloud;
-    throw Object.assign(Error('Há duas versões deste dado. Escolha qual deseja manter.'),{conflict:{path,local,cloud,signature}});
+    throw Object.assign(Error('Este aparelho e a conta têm versões diferentes. Compare os dois registros abaixo para continuar.'),{conflict:{path,local,cloud,signature}});
   }
   const state = () => window.__estudos.state();
   function snapshot(){
@@ -92,7 +92,7 @@
     const timeout=setTimeout(()=>controller.abort(),20000);
     try {
       const r=await fetch(url+path,{signal:controller.signal,method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body)});
-      if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.msg||e.message||e.error_description||'Falha de conexão.');}
+      if(!r.ok){const e=await r.json().catch(()=>({}));if(r.status===401||e.error_code==='refresh_token_not_found'||e.error_code==='refresh_token_already_used')throw Error('Sessão expirada. Desconecte e entre novamente com a mesma conta.');throw Error((e.msg||e.message||e.error_description||'Falha de conexão.')+' (HTTP '+r.status+')');}
       return await r.json();
     }catch(err){
       if(controller.signal.aborted)throw Error('O servidor demorou para responder. Toque para tentar novamente.');
@@ -105,7 +105,7 @@
     session=await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token});
     write('session',session);return session.access_token;
   }
-  const editing=()=>state().timer?.active||document.activeElement?.matches('textarea,input:not([type=button]),[contenteditable=true]')||document.querySelector('#modal.open');
+  const editing=()=>document.querySelector('#vf[open]')||state().timer?.active||document.activeElement?.matches('textarea,input:not([type=button]),[contenteditable=true]')||document.querySelector('#modal.open');
   function sync(manual){
     if(!navigator.locks)return runSync(manual);
     return navigator.locks.request(prefix+'sync',{ifAvailable:true},lock=>{
@@ -123,7 +123,16 @@
       if(read('owner')!==owner)throw Error('Esta conta não foi vinculada a este aparelho.');
       const {slot,base}=await loadCheckpoint(owner);
       const endpoint='/rest/v1/estudos_sync', filter='?owner=eq.'+encodeURIComponent(owner);
-      const [remote]=await request(endpoint+filter+'&select=revision,state','GET',undefined,auth);
+      // Só transfira os baralhos quando a revisão confirmada mudar.
+      let remote;
+      const cached=reviewCopy?.owner===owner?reviewCopy.data:base;
+      if(cached?.state&&cached.revision!=null){
+        const [head]=await request(endpoint+filter+'&select=revision','GET',undefined,auth);
+        if(head&&head.revision===cached.revision)remote=cached;
+      }
+      if(!remote)[remote]=await request(endpoint+filter+'&select=revision,state','GET',undefined,auth);
+      if(staleTab||read('owner')!==owner||session?.user?.id!==owner)return;
+      reviewCopy=remote?{owner,data:remote}:null;
       const local=snapshot(), next=remote?merge(base?.state,local,remote.state,''):local;
       const changed=!equal(next,local);
       if(preferAccount&&changed)await checkpoint(owner,'before-account-merge',{state:local});
@@ -131,8 +140,8 @@
       let revision=remote?.revision||0;
       if(!remote||!equal(remote.state,next)){
         status('Sincronizando… Enviando alterações.');
-        const rows=remote?await request(endpoint+filter+'&revision=eq.'+revision,'PATCH',{revision:revision+1,state:next},auth):
-          await request(endpoint,'POST',{owner,revision:1,state:next},auth);
+        const rows=remote?await request(endpoint+filter+'&revision=eq.'+revision+'&select=revision','PATCH',{revision:revision+1,state:next},auth):
+          await request(endpoint+'?select=revision','POST',{owner,revision:1,state:next},auth);
         if(!rows.length)throw Error('Outro aparelho acabou de salvar. Tente novamente.');
         revision++;
       }
@@ -144,12 +153,12 @@
         if(changed)apply(next);
         write('base',nextSlot);
       }
-      choices.clear();preferAccount=false;pending=null;
+      choices.clear();preferAccount=false;pending=null;reviewCopy=null;
       const success='Sincronizado em '+new Date().toLocaleString('pt-BR');
       try{write('lastSuccess',success);}catch{}
       status(success);
       if(changed)window.location.reload();
-    }catch(e){pending=e.conflict||null;status(e.name==='QuotaExceededError'?'Armazenamento do navegador cheio. Libere espaço no dispositivo e tente novamente. Preserve os dados do Estudos.':e.conflict?(choices.size?choices.size+' escolhas registradas. Ainda há diferenças para revisar.':e.message):'Sincronização pendente · '+e.message);}
+    }catch(e){pending=e.conflict||null;status(e.name==='QuotaExceededError'?'Falta espaço no navegador para salvar esta versão. Exporte um backup antes de continuar. Não limpe os dados do site.':e.conflict?(choices.size?choices.size+' escolhas registradas. Ainda há diferenças para revisar.':e.message):'Sincronização pendente · '+e.message);}
     finally{busy=false;refreshButton();}
   }
   function refreshButton(){
@@ -231,7 +240,7 @@
       return;
     }
     if(action==='local'||action==='remote'){if(pending){choices.set(pending.signature,action);pending=null;await sync(true);}return;}
-    if(action==='out'){write('session',null);write('lastSuccess',null);session=null;choices.clear();preferAccount=false;pending=null;message='Desconectado.';window.__estudos.render();return;}
+    if(action==='out'){write('session',null);write('lastSuccess',null);session=null;reviewCopy=null;choices.clear();preferAccount=false;pending=null;message='Desconectado.';window.__estudos.render();return;}
     const email=document.getElementById('cloud-email').value.trim(),password=document.getElementById('cloud-pass').value;
     if(!email||!password){status('Preencha o e-mail e a senha.');return;}
     busy=true;
