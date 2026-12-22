@@ -20,5 +20,9 @@ if (typeof document !== 'undefined' && document.currentScript) {
   home.src=new URL('home.js',base).href;
   layout.rel='stylesheet';
   layout.href=new URL('home.css',base).href;
-  document.head.append(style,analysis,layout,home);
+  const flight=document.createElement('script'), cabin=document.createElement('link');
+  flight.src=new URL('flight.js',base).href;
+  cabin.rel='stylesheet';
+  cabin.href=new URL('flight.css',base).href;
+  document.head.append(style,analysis,layout,home,cabin,flight);
 }

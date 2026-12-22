@@ -1,0 +1,30 @@
+#vf-launch{white-space:nowrap;color:var(--ink);font:inherit;font-size:14px;background:color-mix(in srgb,var(--accent) 13%,transparent);border:1px solid var(--line);padding:10px 16px;border-radius:30px;cursor:pointer}
+#vf-launch:disabled{opacity:.5;cursor:not-allowed}
+#vf{margin:auto;padding:0;border:1px solid #ffffff25;border-radius:22px;background:#14121c;color:#fbf8ee;width:min(500px,95vw);max-height:92dvh;font:inherit;color-scheme:dark}
+#vf::backdrop{background:#0c0914c9}
+#vf .vf-wrap{padding:clamp(16px,4vw,28px);background:radial-gradient(ellipse at top left,#393247,transparent 70%)}
+#vf header,#vf .vf-route,#vf .vf-list button,#vf .vf-times,#vf .vf-fields{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#vf header{margin-bottom:24px;font-size:14px}
+#vf h2{margin:8px 0 16px;font-size:26px;color:inherit;letter-spacing:-.035em}
+#vf p,#vf label,#vf small{color:#d0cdd6;font-size:14px;line-height:1.5}
+#vf small{font-size:12px}
+#vf label{display:block;margin:14px 0}
+#vf input,#vf select,#vf button{font:inherit;background:#ffffff0f;color:inherit;border:1px solid #ffffff24;padding:11px 14px;border-radius:12px;box-shadow:none}
+#vf input,#vf select{display:block;width:100%;margin-top:6px;background:#232228}
+#vf button{cursor:pointer;font-size:14px}
+#vf button:hover{border-color:#fbf8ee}
+#vf .btn{border-radius:32px}
+#vf .btn:not(.ghost),#vf [aria-pressed=true]{background:#fbf8ee;color:#36332e}
+#vf .btn:not(header button){min-height:48px;width:100%;margin-top:10px}
+#vf header button{padding:7px 13px}
+#vf .vf-times{flex-wrap:wrap;justify-content:start;gap:7px}
+#vf .vf-times button{padding:8px 11px;border-radius:25px}
+#vf .vf-list{display:grid;max-height:34dvh;overflow:auto;gap:7px;margin:10px 0}
+#vf .vf-list button{text-align:left;width:100%}
+#vf .vf-list span{flex:1}
+#vf .vf-list b,#vf .vf-route strong{font-family:monospace;color:#f2c230}
+#vf .vf-route{font-size:clamp(24px,7vw,40px)}
+#vf .vf-time{font-size:clamp(50px,12vw,76px);font-variant-numeric:tabular-nums;letter-spacing:-.04em;text-align:center;margin:22px 0}
+#vf progress{width:100%;height:7px;accent-color:#f2c230}
+#vf-error:not(:empty){margin-top:14px;font-size:14px;color:#ffbcab}
+#vf button:focus-visible{outline:2px solid #f2c230;outline-offset:-3px}
