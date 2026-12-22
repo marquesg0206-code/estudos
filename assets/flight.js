@@ -1,4 +1,4 @@
-/* Voo de Foco • etapa 2. Dados de aeroportos médios e grandes:
+/* Voo de Foco • etapa 3. Dados de aeroportos médios e grandes:
    https://ourairports.com/data/ (domínio público). */
 (()=>{
 'use strict';
@@ -75,6 +75,9 @@ function render(view,body,back=false){
  clearTimeout(departure);departure=null;anchor=null;
  dialog.classList.remove('vf-depart');dialog.classList.toggle('vf-cabin',view==='cabin');
  dialog.classList.toggle('vf-still',reduce());
+ dialog.classList.remove('vf-dim');
+ dialog.classList.toggle('vf-boarding',view==='pass'||view==='setup');
+ dialog.classList.toggle('vf-closed',view==='setup');
  screen=view;clearInterval(timer);
  dialog.innerHTML='<div class="vf-wrap"><header>'+(back?button('back','‹'):'')+'<span>✈　Voo de Foco</span>'+button('close','Fechar')+'</header>'+body+'<div id="vf-error" role="alert"></div></div>';
  if(!dialog.open)dialog.showModal();
@@ -190,12 +193,113 @@ function confirmCabin(){
  hidePop(false);dialog.classList.add('vf-depart');
  departure=setTimeout(()=>{
    departure=null;
-   if(screen==='cabin'&&dialog.open)setup();
+   if(screen==='cabin'&&dialog.open)pass();
  },reduce()?0:520);
 }
+// Cartão e canhoto são transitórios. Somente IR cria a sessão.
+function barcode(){
+ let d='',seed=173;
+ for(let y=0;y<14;y++){
+   d+='M0 '+y+'h6v1H0zM8 '+y+'h2v1H8zM247 '+y+'h2v1h-2zM251 '+y+'h5v1h-5z';
+   for(let x=12;x<245;x++){
+     seed=(seed*16807)%2147483647;
+     if(seed%2)d+='M'+x+' '+y+'h1v1h-1z';
+   }
+ }
+ return '<svg aria-hidden="true" viewBox="0 0 256 14" preserveAspectRatio="none" shape-rendering="crispEdges"><path fill="currentColor" d="'+d+'"/></svg>';
+}
+function paperSound(){
+ if(prefs.muted)return;
+ try{
+   const ctx=new AudioContext(),buf=ctx.createBuffer(1,Math.round(ctx.sampleRate*.24),ctx.sampleRate),a=buf.getChannelData(0);
+   for(let i=0;i<a.length;i++){
+     const t=i/a.length;
+     a[i]=(Math.random()*2-1)*.12*Math.sin(Math.PI*t)*(.6+.4*Math.sin(t*85+t*t*90));
+   }
+   const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+   filter.type='bandpass';filter.frequency.value=2700;src.buffer=buf;
+   src.connect(filter).connect(ctx.destination);src.onended=()=>ctx.close();src.start();
+ }catch{/* Áudio opcional */}
+}
+function pass(mode='print'){
+ const {from:a,to:b,km,minutes:m}=choice;
+ const station=k=>'<div><strong>'+k+'</strong>'+city(k)+'</div>';
+ const data=(key,v)=>'<div><small>'+key+'</small>'+v+'</div>';
+ render('pass','<div class="vf-sky" aria-hidden="true"></div>'+
+ '<div class="vf-frame"><div class="vf-path" aria-hidden="true"><b>✈ '+a+'</b><i></i><b>✈ '+b+'</b></div>'+
+ '<div class="vf-printer"><article class="vf-ticket" aria-label="Cartão de embarque">'+
+ '<div class="vf-paper"><div class="vf-codes">'+station(a)+'<div><span>✈</span>'+m+'m</div>'+station(b)+'</div>'+
+ '<div class="vf-facts">'+data('Assento',selected.seat)+data('Distância',km+' km')+data('Embarque','Agora')+data('Data',day(Date.now()).replaceAll('-','/'))+'</div>'+
+ '<div class="vf-course">'+esc(selected.name)+'</div></div>'+
+ '<div class="vf-stub">'+barcode()+'</div><button type="button" class="vf-rip" aria-label="Destacar canhoto com Enter" hidden></button></article></div>'+
+ '<div class="vf-action" aria-live="polite"></div></div>',true);
+ const frame=$('.vf-frame'),ticket=$('.vf-ticket'),rip=$('.vf-rip'),action=$('.vf-action');
+ const mute=document.createElement('button');
+ mute.className='vf-mute';mute.type='button';
+ const label=()=>{mute.textContent=prefs.muted?'Som desligado':'Som ligado'};
+ label();mute.onclick=()=>{prefs.muted=!prefs.muted;label();storePrefs()};
+ $('#vf header span').replaceWith(mute);
+ const show=(key,name)=>{action.innerHTML=button(key,name,true);action.firstChild.focus({preventScroll:true})};
+ const ready=()=>{if(ticket.isConnected&&screen==='pass')show('check','Fazer check-in')};
+ if(mode==='print'&&!reduce()){
+   frame.classList.add('vf-print');ticket.onanimationend=e=>{if(e.animationName==='vf-feed')ready()};
+   setTimeout(()=>{if(!action.firstChild)ready()},2900);
+ }else if(mode==='stub')checkIn();
+ else if(mode==='torn'){checkIn();detach(false)}
+ else ready();
+}
+function checkIn(){
+ screen='stub';
+ dialog.classList.add('vf-dim');
+ $('.vf-frame').classList.remove('vf-print');
+ const rip=$('.vf-rip'),ticket=$('.vf-ticket');
+ $('.vf-action').innerHTML='<p>Arraste o círculo para a direita<br>ou pressione Enter para destacar.</p>';
+ rip.hidden=false;rip.focus({preventScroll:true});
+ let pointer=null,progress=0;
+ function track(e){
+   if(e.pointerId!==pointer)return;
+   const r=ticket.getBoundingClientRect();
+   progress=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+   ticket.style.setProperty('--cut',progress*100+'%');
+   ticket.style.setProperty('--offset',28*progress+'px');
+   ticket.style.setProperty('--tilt',-8*progress+'deg');
+   if(progress>=.85){pointer=null;detach(true)}
+ }
+ rip.onpointerdown=e=>{
+   if(pointer!==null||e.button!==0||e.clientX>ticket.getBoundingClientRect().left+46)return;
+   pointer=e.pointerId;rip.setPointerCapture(pointer);ticket.classList.add('vf-pulling');track(e);
+ };
+ rip.onpointermove=track;
+ rip.onpointerup=e=>{track(e);if(pointer===e.pointerId)reset(e)};
+ function reset(e){
+   if(e.pointerId!==pointer)return;
+   pointer=null;ticket.classList.remove('vf-pulling');ticket.style.removeProperty('--cut');ticket.style.removeProperty('--offset');ticket.style.removeProperty('--tilt');
+ }
+ rip.onlostpointercapture=rip.onpointercancel=reset;
+ rip.onclick=e=>{if(e.detail===0)detach(true)};
+}
+function detach(animate){
+ if(screen!=='stub')return;
+ screen='torn';
+ const ticket=$('.vf-ticket'),stub=$('.vf-stub'),action=$('.vf-action');
+ $('.vf-rip').hidden=true;action.textContent='';
+ const origin=getComputedStyle(stub).transform;
+ ticket.classList.remove('vf-pulling');ticket.classList.add('vf-torn');
+ const done=()=>{
+   if(!ticket.isConnected||screen!=='torn')return;
+   action.innerHTML=button('board','Embarcar',true);action.firstChild.focus({preventScroll:true});
+ };
+ if(animate)paperSound();
+ if(!animate||reduce())done();
+ else{
+   const start=origin;
+   stub.animate([{transform:start},{transform:'translateY(68px) rotate(-6deg)',offset:.62},{transform:'translateY(56px) rotate(-2deg)',offset:.83},{transform:'translateY(60px) rotate(-3deg)'}],{duration:500,easing:'ease-out'}).onfinish=done;
+ }
+}
 function setup(){
- render('setup',itinerary(choice)+'<p>Assento <b>'+selected.seat+'</b> · '+esc(selected.name)+'</p>'+
- '<label>Conteúdo opcional<input id="vf-topic" maxlength="200" value="'+esc(topic)+'" placeholder="O que você vai estudar?"></label><p>O tempo só começa quando você clicar em IR.</p>'+button('go','IR',true),true);
+ render('setup','<div class="vf-sky"></div><div class="vf-doors"><div class="vf-ready"><span aria-hidden="true">✈</span><h2>Portas da cabine fechadas,<br>Pronto para decolar.</h2>'+
+ '<small>'+choice.from+' → '+choice.to+' · '+choice.minutes+' min · Assento '+selected.seat+'</small><p>'+esc(selected.name)+'</p>'+
+ '<label>Conteúdo opcional<input id="vf-topic" maxlength="200" value="'+esc(topic)+'" placeholder="O que você vai estudar?"></label></div>'+button('go','IR',true)+'</div>',true);
 }
 function start(){
  if(state().timer?.active)throw Error('Encerre a sessão em andamento antes de decolar.');
@@ -316,11 +420,13 @@ dialog.addEventListener('click',e=>{
    switch(b.dataset.vf){
      case 'home':from='JPA';route();break;
      case 'next':topic='';route();break;
+     case 'check':checkIn();break;
+     case 'board':setup();break;
      case 'go':start();break;
      case 'resume':case 'continue':active();break;
      case 'toggle':toggle();break;
      case 'land':land();break;
-     case 'back':if(screen==='exit')active();else if(screen==='setup'){topic=$('#vf-topic').value;cabin();}else route();break;
+     case 'back':if(screen==='exit')active();else if(screen==='setup'){topic=$('#vf-topic').value;pass('torn')}else if(screen==='torn')pass('stub');else if(screen==='stub')pass('ready');else if(screen==='pass')cabin();else route();break;
      case 'dismiss':hidePop();break;
      case 'add':custom();break;
      case 'create':{
@@ -337,6 +443,7 @@ dialog.addEventListener('click',e=>{
  }catch(err){message(err)}
 });
 dialog.addEventListener('keydown',e=>{
+ if(screen==='stub'&&e.key==='Enter'&&!e.repeat&&e.target===$('.vf-rip')){e.preventDefault();detach(true);return}
  if(screen==='cabin'){
    const pop=$('.vf-pop',dialog);
    if(pop&&e.key==='Tab'){

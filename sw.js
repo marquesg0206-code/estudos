@@ -1,5 +1,5 @@
 /* App offline: sempre tenta a versão nova na internet; sem conexão, usa a cópia salva. */
-const CACHE = 'estudos-app-v16-13-cabin';
+const CACHE = 'estudos-app-v16-14-pass';
 const SHELL = ['./assets/flight.js','./assets/flight.css', './assets/home.js', './assets/home.css', './assets/studyicons/studyicons.js', './assets/studyicons/studyicons.css', './assets/studyicons/catalog.json', './assets/study-time.js', './assets/study-time.css', './assets/companions-3d.js', './assets/companion-mesh.js', './assets/ibge.js', './assets/sync.js', './assets/interface.css', './assets/companions.js', './assets/workspace.js', './assets/workspace.css', './assets/knowledge.js', './assets/knowledge.css', './', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg', './icons/favicon.ico', './icons/apple-touch-icon.png'];
 const LIBS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 
