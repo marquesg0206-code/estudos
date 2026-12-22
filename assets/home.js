@@ -47,6 +47,75 @@ function progress(){
  const meter=(name,text,v,max)=>'<div><div><b>'+name+'</b><span>'+text+'</span></div><progress aria-label="'+name+'" max="'+Math.max(1,max)+'" value="'+Math.min(max,v)+'"></progress></div>';
  return meter(planned?'Hoje':'Hoje · estimativa',hm(today)+' de '+hm(target),today,target)+meter('Semana',hours.toFixed(1).replace('.',',')+' de '+goal.h+' h · '+q+' de '+goal.q+' questões',hours,goal.h);
 }
+const air=()=>html.dataset.family==='voonoturno';
+const jet='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M29 16q0-2-5-2h-5L11 2H8l4 12-7 1-3-4H1l1 5-1 5h1l3-4 7 1-4 12h3l8-12h5q5 0 5-2Z"/></svg>';
+const net='<svg class="vn-world" viewBox="0 0 620 280" aria-hidden="true"><defs><pattern id="vn-dot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4"/></pattern></defs><path fill="url(#vn-dot)" d="M8 57 49 37 88 40 99 24 160 41 150 62 174 73 149 93 126 118 131 131 112 119 98 122 102 141 128 151 109 151 78 126 57 82 36 68 21 82 16 68ZM155 30 213 9 242 18 219 52 189 64 185 40ZM124 151 158 141 179 157 218 171 207 199 189 207 174 240 163 251 168 264 151 255 148 217 135 195 112 170ZM266 69 292 39 317 53 347 40 404 31 421 21 447 36 511 33 547 51 529 62 499 58 477 89 491 103 470 141 451 132 444 145 458 157 435 151 417 120 396 128 382 151 369 122 346 107 359 131 334 140 323 114 289 100 279 109 259 100 268 84 289 83 297 68 289 57 276 77ZM268 106 304 110 326 143 352 144 336 162 334 187 318 204 303 207 291 173 292 157 264 158 247 138ZM471 189 500 179 506 165 527 183 537 206 519 223 503 211 474 217ZM524 146 555 156 570 171 542 165ZM490 104 508 81 505 96ZM559 235 577 215 581 219 566 240Z"/><path d="M12 210Q233 -76 503 112M151 199Q319 6 559 210" fill="none" stroke="currentColor" stroke-dasharray="4 5"/></svg>';
+const bars='<svg aria-hidden="true" viewBox="0 0 150 34" preserveAspectRatio="none">'+Array.from({length:55},(_,i)=>'<rect x="'+(i*2.75)+'" width="'+[2,1,.7,2.3,1.5,2,1][(i*i+3*i)%7]+'" height="34"/>').join('')+'</svg>';
+let lastBoard=new Map(),lastPct,slotDay,slotStart;
+const duration=n=>pad(Math.floor(n/60))+':'+pad(Math.floor(n%60));
+const flightTime=n=>pad(Math.floor(n/60)%24)+':'+pad(n%60);
+const daysBetween=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
+function numbers(s){
+ const studied=new Set(s.logs.filter(x=>+x.min>0).map(x=>x.date));
+ const time=window.StudyStages?.ms/60000||s.logs.reduce((m,l)=>m+(l.date===day?+l.min||0:0),0);
+ if(time>0)studied.add(day);
+ let streak=0;
+ for(let d=studied.has(day)?day:plan.addDays(day,-1);studied.has(d);d=plan.addDays(d,-1))streak++;
+ const target=s.cards.reduce((n,c)=>n+(c.date===day&&!c.event?Number(c.min)||0:0),0)||Math.round((s.plus?.goal?.h??10)*60/7);
+ const val=(title,n,unit,svg)=>'<article><div>'+svg+title+'</div><strong>'+n+'</strong><span>'+unit+'</span></article>';
+ const left=Math.max(0,daysBetween(day,s.exam||plan.EXAM));
+ return val('Tempo hoje',duration(time),' / '+duration(target),icon('time'))+val('Sequência',streak,streak===1?' dia':' dias',icon('review'))+val('Até a prova',left,left===1?' dia':' dias',jet);
+}
+function boarding(block,s,task,ongoing,reason){
+ const now=new Date(),minute=now.getHours()*60+now.getMinutes();
+ if(slotDay!==day||slotStart<minute){slotDay=day;slotStart=Math.ceil(minute/5)*5}
+ const today=s.cards.filter(c=>c.date===day&&!c.event).sort((a,b)=>a.order-b.order);
+ const line=today.filter(c=>c.status==='done'||c!==shown);
+ if(task)line.splice(Math.max(0,line.findLastIndex(c=>c.status==='done')+1),0,{...task,depart:true});
+ let start=slotStart;
+ const next=new Map();
+ const rows=line.map(c=>{
+   const done=c.status==='done',status=done?'Concluído':c.depart?'Embarcando':'Previsto';
+   const at=done?'—':flightTime(start);
+   if(!done)start+=Number(c.min)||0;
+   const changed=lastBoard.has(c.id)&&lastBoard.get(c.id)!==status;
+   next.set(c.id,status);
+   const name=plan.SUBJECTS.find(x=>x.k===c.subj)?.short||subject(c.subj);
+   return '<div class="vn-row"><time>'+at+'</time><span title="'+esc(c.title)+'">'+esc(name)+'</span><span>'+Number(c.min||0)+'m</span><b class="'+(changed?'vn-change ':'')+(done?'done':c.depart?'now':'')+'">'+status+'</b></div>';
+ }).join('');
+ lastBoard=next;
+ const exam=s.exam||plan.EXAM,span=Math.max(1,daysBetween(plan.START,exam)),pct=Math.max(0,Math.min(100,daysBetween(plan.START,day)*100/span));
+ const rank=Math.max(0,plan.SUBJECTS.findIndex(x=>x.k===task?.subj))%7;
+ const mono=(label,value)=>'<div><small>'+label+'</small><b>'+value+'</b></div>';
+ const code=task?.subj||'OK';
+ const active=app.foco.T().active;
+ const doneRow=$('.vn-stub input:checked');
+ const oldStub=doneRow?.closest('.vn-stub');
+ const drop=oldStub?.cloneNode(true),rect=oldStub?.getBoundingClientRect();
+ const action=active?'data-t="open"':task?'data-hn="start"':'data-a="nav" data-p="timer"';
+ block.className='vn';block.innerHTML='<section class="vn-pass"><div class="vn-body">'+net+
+ '<div class="vn-kicker">'+jet+' Cartão de embarque</div><div class="vn-dest"><span style="--chip:var(--vn-c'+rank+')">'+icon('book')+esc(code)+'</span><h2>'+esc(task?subject(task.subj):'Plano em dia')+'</h2><p>'+esc(task?.title||'Nenhuma partida pendente.')+'</p></div>'+
+ '<div class="vn-data">'+mono('Partida sugerida',ongoing?'Em curso':task?flightTime(slotStart):'—')+mono('Duração',task?.min?Number(task.min)+' min':'Livre')+'</div></div>'+
+ '<div class="vn-stub"><div class="vn-tag">'+esc(reason)+'</div>'+bars+'<button class="vn-btn" '+action+'>'+jet+(active?'Retomar':task?'Embarcar':'Abrir Foco')+'</button>'+
+ (shown?'<label><input type="checkbox" data-c="status" value="done" data-id="'+esc(shown.id)+'"> Concluir tópico</label>':'')+'</div></section>'+
+ '<section class="vn-board"><header><h3>Partidas de hoje</h3><button data-a="nav" data-p="plan">Plano '+icon('arrow')+'</button></header><div class="vn-row vn-cols"><span>Hora</span><span>Matéria</span><span>Min</span><span>Status</span></div><div class="vn-rows">'+(rows||'<p>Sem partidas hoje. Céu limpo.</p>')+'</div><button class="vn-pick" data-hn="choose">Escolher outro conteúdo '+icon('arrow')+'</button></section>'+
+ '<div class="vn-nums">'+numbers(s)+'</div><section class="vn-route"><header><h3>Rota até a prova</h3><span>'+Math.round(pct)+'%</span></header><div class="vn-track"><i></i>'+Array.from({length:Math.min(80,Math.floor((span-1)/7))},(_,i)=>'<b style="left:'+((i+1)*700/span)+'%"></b>').join('')+'<em>'+jet+'</em></div><footer><span>Início · '+short(plan.START)+'</span><span>Prova · '+short(exam)+'</span></footer></section>';
+ const track=$('.vn-track',block);
+ track.style.setProperty('--progress',pct+'%');
+ const prev=lastPct??pct;lastPct=pct;
+ if(!$('#vn-ambient')){
+   const bg=document.createElement('div');bg.id='vn-ambient';bg.innerHTML=net.replaceAll('vn-dot','vn-bg-dot');document.body.prepend(bg);
+ }
+ try{html.classList.toggle('vn-light',!!JSON.parse(localStorage.getItem('estudos.flight.cabin.v1'))?.light)}catch{}
+ page.replaceChildren(block);
+ if(drop&&rect&&html.dataset.motion!=='reduced'&&!html.classList.contains('vn-light')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+   drop.inert=true;drop.setAttribute('aria-hidden','true');
+   drop.style.cssText='position:fixed;pointer-events:none;z-index:3;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
+   block.append(drop);drop.animate([{transform:'none',opacity:1},{transform:'translateY(64px) rotate(6deg)',opacity:0}],500).finished.then(()=>drop.remove());
+ }
+ if(lastPct!==undefined&&!matchMedia('(prefers-reduced-motion:reduce)').matches)track.lastElementChild.animate([{transform:'translateX('+prev+'%)'},{transform:'translateX('+pct+'%)'}],{duration:html.dataset.motion==='reduced'||html.classList.contains('vn-light')?0:700,easing:'cubic-bezier(.22,1,.36,1)'});
+ $('#hn-hi').textContent='Olá, '+(s.name||'Gabriel');
+}
 function render(){
  const s=app.state(),today=date();
  if(day!==today)chosen=null;
@@ -65,6 +134,7 @@ function render(){
  const check=(c,label)=>'<label><input type="checkbox" data-c="status" value="done" data-id="'+esc(c.id)+'">'+label+'</label>';
  const picker=ongoing?'<button class="btn ghost" data-a="nav" data-p="timer">Abrir Foco</button>':'<button class="btn ghost" data-hn="choose">Escolher outro conteúdo</button>';
  const block=document.createElement('div');block.id='hn';
+ if(air())return boarding(block,s,task,ongoing,reason);
  block.innerHTML='<section class="panel w hn-main"><div class="hn-heading"><span>'+icon('book')+'Estudar agora</span><span>'+reason+'</span></div>'+
  '<div class="hn-task" aria-live="polite">'+(task?'<div class="hn-sub">'+esc(subject(task.subj))+(task.min?' <span>'+icon('time')+Number(task.min)+' min</span>':'')+'</div><h2 title="'+esc(task.title)+'">'+esc(task.title)+'</h2>':'<h2>Planejamento concluído</h2>')+
  '<div class="hn-actions">'+(task?'<button class="btn" '+(m.active?'data-t="open"':'data-hn="start"')+'>'+icon('play')+(m.active?(ongoing?'Retomar foco':'Voltar à sessão ativa'):'Começar')+'</button>':'<button class="btn" data-a="nav" data-p="timer">Abrir Foco</button>')+picker+
@@ -154,7 +224,7 @@ function sync(){
  if(p==='ind')activity();
 }
 function updateClock(){
- const time=$('#hn-clock'),now=new Date();
+ const time=$('#hn-clock'),now=new Date();if(!time)return;
  time.hidden=!clockOn;
  if(!clockOn)return;
  const hm=pad(now.getHours())+':'+pad(now.getMinutes());
@@ -164,6 +234,7 @@ function updateClock(){
 function update(){
  if(!$('#hn')||document.hidden)return;
  if(day!==date())render();
+ if(air()){if(slotStart<new Date().getHours()*60+new Date().getMinutes()&&!$('#hn :focus')){render();return}if(new Date().getSeconds()%10===0&&$('.vn-nums'))$('.vn-nums').innerHTML=numbers(app.state());return}
  updateClock();
  if(app.foco.T().running&&new Date().getSeconds()%10===0)$('.hn-progress').innerHTML=progress();
 }
@@ -178,5 +249,6 @@ new MutationObserver(()=>{
    e.currentTarget.setAttribute('aria-checked',clockOn);update();
  };
 }).observe(document.body,{childList:true});
+new MutationObserver(()=>{if($('#hn')&&air()!==!!$('#hn.vn'))render()}).observe(html,{attributes:true,attributeFilter:['data-family']});
 sync();update();setInterval(update,1000);
 })();

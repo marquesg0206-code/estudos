@@ -66,6 +66,13 @@
        glow     [3 cores] da luz ambiente
      O resto (bordas, vidro, estados, gráficos) é derivado em derive().        */
   var FAMILIES = {
+    voonoturno: {
+      name: 'Voo Noturno', cat: 'tec', shell: 'orbita', kind: 'new',
+      desc: 'Cabine à noite e sinalização de aeroporto. Voo Diurno no modo claro.',
+      dark: { bg:'#14121C', bg2:'#211C30', card:'#232228', ink:'#F4F2EA', muted:'#B0ADB8', ac:'#FBF8EE', acT:'#F2C230', glow:['#211C30','#14121C','#211C30'] },
+      light:{ bg:'#EDEBE4', bg2:'#E3E6EF', card:'#FBF8EE', ink:'#22202A', muted:'#5E5B66', ac:'#232228', acT:'#8A6300', glow:['#E3E6EF','#EDEBE4','#E3E6EF'] }
+    },
+
     midnight: {
       name: 'Midnight Blue', cat: 'tec', shell: 'orbita', kind: 'new',
       desc: 'Azul-marinho profundo com detalhes azul-elétrico.',
@@ -297,7 +304,7 @@
   var DS = {
     KEY: KEY, FAMILIES: FAMILIES, DEFAULT: DEFAULT, FX: FX, norm: norm, fromLegacy: fromLegacy, apply: apply, boot: boot, derive: derive,
     resolveMode: resolveMode, audit: audit, contrast: cr, mix: mix, ensure: ensure, validHex: validHex, onSystemChange: null,
-    order: ['midnight', 'obsidian', 'arctic', 'deepocean', 'nebula', 'forest', 'copper', 'ivory', 'bordeaux', 'sakura', 'lavender', 'grafite', 'mare'],
+    order: ['midnight', 'voonoturno', 'obsidian', 'arctic', 'deepocean', 'nebula', 'forest', 'copper', 'ivory', 'bordeaux', 'sakura', 'lavender', 'grafite', 'mare'],
     CATS: [['tec', 'Tecnológicos'], ['nat', 'Naturais'], ['ele', 'Elegantes'], ['cls', 'Clássicos']]
   };
   window.DS = DS;
