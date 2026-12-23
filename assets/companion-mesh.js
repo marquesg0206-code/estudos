@@ -211,6 +211,34 @@ function pack(group, transfer) {
   return parts;
 }
 // Extra groups share the existing skeleton. Hidden levels incur no draw calls.
+function flightCrew(key){
+ const head=groups.findIndex(x=>x.name.startsWith('Cabeca'));
+ const [coat,top]=({pip:['223259',2.53],atlas:['2c5367',2.54],lumi:['913e56',2.51],nox:['352e51',2.54],pixel:['275671',2.4]})[key];
+ const gold='ffd268';
+ group('Tripulacao',[0,top,0],head);
+ if(key==='pip'||key==='lumi'){
+   ball(coat,[0,top,.24],[.64,.23,.55],.68);
+   ball(gold,[0,top-.105,.32],[.636,.046,.52],.68);
+   ball('18243a',[0,top-.16,.65],[.61,.057,.412],.82);
+   star(gold,[0,top+.04,.798],.108);
+   for(const s of S)line(gold,[[s*.10,top+.03,.789],[s*.28,top+.06,.75]],.019);
+ }
+ if(key==='atlas'||key==='pixel'){
+   for(const s of S){
+     ball(coat,[s*.33,top-.19,.54],[.316,.17,.163],.72);
+     ball('92d8e5',[s*.33,top-.19,.616],[.258,.125,.11],.74);
+   }
+   line(gold,[[-.08,top-.18,.695],[.08,top-.18,.695]],.03);
+ }
+ if(key==='nox'||key==='pixel'){
+   line(coat,[[1,1.7,.08],[1,1.5,.55],[.69,1.34,.81],[.39,1.34,.91]],.04);
+   ball(gold,[.37,1.34,.91],[.12,.068,.074]);
+   if(key==='pixel')for(const s of S)ball(coat,[s*1.074,1.79,0],[.15,.32,.29],.7);
+ }
+ group('Breve',[0,.98,.78]);
+ for(const s of S)ball(gold,[s*.19,1.006,.91],[.2,.044,.048],.78,[0,0,s*.22]);
+ star(gold,[0,1,.95],.12);
+}
 function dailyGear(key){
  const [cover,fire,x,y,z,lean,side]={
    pip:['59896a','f8863c',.46,2.15,.96,.075,1],
@@ -283,7 +311,7 @@ function dailyGear(key){
 self.onmessage = ({data:key})=>{
   const build = {pip:()=>owl(true),atlas:()=>owl(false),nox,lumi,pixel};
   if (!Object.hasOwn(build,key)) return;
-  build[key]();
+  build[key]();flightCrew(key);
   occlusion(groups.filter(g=>g.name!=='Folha').flatMap(g=>g.parts));
   dailyGear(key);
   const transfer=[];

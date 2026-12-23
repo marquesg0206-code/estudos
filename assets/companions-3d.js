@@ -1,5 +1,5 @@
 /* Renderer for the five procedural meshes. One canvas is shared between
-   the collection and the timer. Keep the SVG in place until the first frame. */
+   the collection and the timer. Keep the call sign in place until the first frame. */
 (function () {
 'use strict';
 const meshURL = new URL('./companion-mesh.js', document.currentScript.src);
@@ -97,7 +97,7 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
     };
     const adjust = gesture(5.4,1.7,9);
     const hug = rest ? 1 : gesture(2.5,3.4,8);
-    const face = rest?'Sono':stage===5?'Estrelas':stage===2?'Sorriso':stage>=3?'Foco':progress>=1?'Estrelas':progress>=.5 || mood==='idle'?'Sorriso':'Foco';
+    const face = rest?'Sono':stage===5||mood==='done'?'Estrelas':stage===2?'Sorriso':stage>=3?'Foco':progress>=1?'Estrelas':progress>=.5 || mood==='idle'?'Sorriso':'Foco';
     const yaw = (key==='pip'||key==='atlas'?.13:-.18) + .026*swing;
     gl.viewport(0,0,gl.canvas.width,gl.canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -200,7 +200,7 @@ function tick(now) {
   frame = 0;
   if (!host || !host.isConnected || document.hidden || !visible || lost || model!==state.key) return;
   const animate = motion() && state.mood!=='rest';
-  if (!last || now-last>=40 || !animate) {
+  if (!last || now-last>=15 || !animate) {
     if (last && animate) elapsed += Math.min(.12,(now-last)/1000);
     last = now;
     try {
@@ -280,7 +280,7 @@ async function request(key) {
       failed = key;
       retryAfter = performance.now()+60000;
       hide();
-      console.warn('Usando a ilustração 2D',err);
+      console.warn('Modelo 3D indisponível',err);
     }
   } finally { worker?.terminate(); if (controller===pending) pending = null; }
 }
@@ -338,7 +338,7 @@ function mount() {
   const style = document.createElement('style');
   style.textContent = `
 .ec-model{display:block;width:100%;height:auto;aspect-ratio:1;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(11,13,28,.19))}
-.ec-rendered>svg{display:none!important}
+.ec-rendered>.crew-code{display:none}
 .ec-tempo{display:flex;align-items:center;gap:9px;margin-top:12px;flex-wrap:wrap;font-size:12px}
 #focus .ec-tempo{margin:0;justify-content:center}
 .ec-tempo button{font-size:12px;padding:6px 11px;touch-action:manipulation}
@@ -353,7 +353,7 @@ function mount() {
   });
   try {
     const saved = JSON.parse(localStorage.getItem(prefKey));
-    enabled = saved?.enabled !== false;
+
     if (Number.isInteger(saved?.bpm) && saved.bpm>=38 && saved.bpm<=240) bpm = saved.bpm;
   } catch { /* Keep session defaults if local storage is unavailable. */ }
   function persist() {
@@ -379,7 +379,8 @@ function mount() {
     artwork.disconnect();
     const collection = page.querySelector('.as-studio');
     const immersive = focus.classList.contains('on');
-    if (!collection && !immersive) {
+const hero=page.querySelector('#fo-hchar'),celebration=document.querySelector('#modal .ec-celebrate');
+if (!collection && !immersive && !hero && !celebration) {
       clearInterval(timer); timer = 0;
       update(null,null);
       return;
@@ -387,23 +388,23 @@ function mount() {
     const f = api.FO(), m = api.T();
     const key = allowed.has(f.companion) ? f.companion : 'pip';
     const pomo = m.mode==='pomo' && m.pomo;
-    const mood = !m.active ? 'idle' : m.running && (!pomo || pomo.phase==='focus') ? 'run' : 'rest';
-    const useIcon=immersive?document.documentElement.classList.contains('si-active'):!!collection?.closest('.si-two');
-    const target = useIcon?null:immersive ? (f.minimal ? null : focus.querySelector('#fo-char')) : collection?.querySelector('.as-art');
+    const mood = celebration?'done':!m.active ? 'idle' : m.running && (!pomo || pomo.phase==='focus') ? 'run' : 'rest';
+
+const target = celebration || (immersive ? (f.minimal ? null : focus.querySelector('#fo-char')) : collection?.querySelector('.as-art') || hero);
     if (collection) {
       const motionBox = collection.querySelector('#ec-motion')?.closest('label');
-      if (motionBox && !collection.querySelector('#ec-3d')) {
-        const label = document.createElement('label');
-        label.className = 'fo-chk';
-        label.innerHTML = '<input type="checkbox" id="ec-3d"> Exibir em 3D';
-        const input = label.firstElementChild;
-        input.checked = enabled;
-        input.onchange = ()=>{ enabled = input.checked; persist(); sync(); };
-        motionBox.before(label);
-      }
+
+
+
+
+
+
+
+
+
       tempo(motionBox,enabled && !unavailable && key==='nox');
     }
-    tempo(focus.querySelector('#fo-phase'),!useIcon && enabled && !unavailable && key==='nox' && !f.minimal && mood==='run');
+    tempo(focus.querySelector('#fo-phase'),enabled && !unavailable && key==='nox' && !f.minimal && mood==='run');
     const track = enabled && target && key==='pixel' && mood==='run';
     if (track && !timer) timer = setInterval(sync,1000);
     if (!track && timer) { clearInterval(timer); timer = 0; }
@@ -411,7 +412,7 @@ function mount() {
     artwork.observe(target,{childList:true});
     let tint = [-1,0,0], progress = 0;
     if (key==='pip' && f.variant!=='musgo') {
-      const color = target.querySelector('svg.pip linearGradient stop')?.getAttribute('stop-color');
+const color=api.VARIANTS[f.variant]?.c1;
       if (/^#[0-9a-f]{6}$/i.test(color)) tint = color.slice(1).match(/../g).map(x=>(parseInt(x,16)/255)**2.2);
     }
     if (track) {
@@ -419,12 +420,15 @@ function mount() {
       progress = pomo ? 1-seconds/(pomo.cfg.focus*60) : seconds/((m.goal || 60)*60);
     }
     const stage=window.StudyStages?.current||0;
-    target.dataset.dailyStage=stage;
+    if(stage>Number(target.dataset.dailyStage)&&state&&motion()){
+ target.classList.add('crew-up');setTimeout(()=>target.classList.remove('crew-up'),800);
+}
+target.dataset.dailyStage=stage;
     update(target,{key,tint,stage,motion:f.companionMotion!==false,bpm,progress,mood});
   }
   window.addEventListener('study-stage',sync);
   const observer = new MutationObserver(sync);
-  observer.observe(page,{childList:true});
+observer.observe(page,{childList:true});observer.observe(document.querySelector('#modal'),{childList:true});
   observer.observe(focus,{childList:true,attributes:true,attributeFilter:['class']});
   document.addEventListener('change',e=>{ if (e.target.id==='ec-motion') queueMicrotask(sync); });
   sync();

@@ -8,8 +8,8 @@ function graph(d) {
     if(b===current)connected.add(a);
   }
   const linked=d.topics.filter(t=>connected.has(String(t.id)));
-  const atlas=d.companion==='atlas' ? '<span class="as-atlas" aria-hidden="true">'+EstudosCompanions.svg('atlas',d.level,'map')+'</span>' : '';
-  if(!linked.length)return '<div class="as-empty-map">'+atlas+'<p class="muted">Adicione uma conexão para iniciar a constelação deste conteúdo.</p></div>';
+  
+  if(!linked.length)return '<div class="as-empty-map"><p class="muted">Adicione uma conexão para iniciar a constelação deste conteúdo.</p></div>';
   const visible=linked.slice(0,12);
   const stars=visible.map((t,i)=>{
     const theta=-Math.PI/2+2*Math.PI*i/visible.length;
@@ -17,7 +17,7 @@ function graph(d) {
   });
   const lines=stars.map(n=>`<line data-link-to="${esc(n.t.id)}" pathLength="1" x1="220" y1="112" x2="${n.x}" y2="${n.y}"/>`).join('');
   const dots=stars.map((n,i)=>`<g role="button" tabindex="0" aria-label="${esc(n.t.title)}" data-as-star data-kn="goto" data-id="${esc(n.t.id)}" transform="translate(${n.x} ${n.y})"><title>${esc(n.t.title)}</title><circle class="as-hit" r="19"/><circle class="as-dot" r="11"/><text y="4">${i+1}</text></g>`).join('');
-  return `<div class="as-sky">${atlas}<svg viewBox="0 0 440 224" role="group" aria-label="Constelação de ${esc(d.topic.title)}">${lines}<g class="as-center"><circle cx="220" cy="112" r="13"/><path d="m220 103 2.4 6.6 6.6 2.4-6.6 2.4-2.4 6.6-2.4-6.6-6.6-2.4 6.6-2.4z"/></g>${dots}</svg></div><p class="as-map-title">${esc(d.topic.title)}</p><div class="kn-graph-list">${linked.map((t,i)=>`<button class="btn ghost" data-kn="goto" data-id="${esc(t.id)}">${i+1}. ${esc(t.title)}</button>`).join('')}</div>${linked.length>12?'<p class="muted">As 12 primeiras conexões aparecem no mapa.</p>':''}`;
+  return `<div class="as-sky"><svg viewBox="0 0 440 224" role="group" aria-label="Constelação de ${esc(d.topic.title)}">${lines}<g class="as-center"><circle cx="220" cy="112" r="13"/><path d="m220 103 2.4 6.6 6.6 2.4-6.6 2.4-2.4 6.6-2.4-6.6-6.6-2.4 6.6-2.4z"/></g>${dots}</svg></div><p class="as-map-title">${esc(d.topic.title)}</p><div class="kn-graph-list">${linked.map((t,i)=>`<button class="btn ghost" data-kn="goto" data-id="${esc(t.id)}">${i+1}. ${esc(t.title)}</button>`).join('')}</div>${linked.length>12?'<p class="muted">As 12 primeiras conexões aparecem no mapa.</p>':''}`;
 }
 document.addEventListener('keydown',e=>{
   if(e.target.matches('[data-as-star]') && ['Enter',' '].includes(e.key)){

@@ -7,8 +7,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#080E20",
-  "theme_color": "#080E20",
+  "background_color": "#14121C",
+  "theme_color": "#14121C",
   "categories": [
     "education",
     "productivity"
@@ -43,7 +43,7 @@
     },
     {
       "src": "screenshots/celular.png",
-      "sizes": "780x1688",
+      "sizes": "390x844",
       "type": "image/png",
       "form_factor": "narrow",
       "label": "Início no celular"

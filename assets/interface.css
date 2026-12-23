@@ -13,8 +13,6 @@
 .as-choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0 18px;max-width:680px}
 .as-choice{appearance:none;display:grid;justify-items:center;gap:3px;cursor:pointer;border:1px solid var(--line);border-radius:14px;padding:6px 4px 9px;background:transparent;color:var(--ink);font:inherit;font-size:12px}
 .as-choice[aria-pressed=true],.fo-var[aria-pressed=true]{border-color:var(--accent);background:var(--as-tint);box-shadow:inset 0 0 0 1px var(--accent)}
-.as-choice>span{width:min(100%,62px);aspect-ratio:1}
-.as-choice svg,.as-art>svg,.as-history svg{width:100%;height:100%;display:block}
 .as-studio{display:grid;grid-template-columns:minmax(160px,.88fr) minmax(160px,1fr);gap:clamp(18px,3vw,36px);align-items:center}
 .as-scene{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;min-height:212px;border:1px solid var(--line);border-radius:16px}
 .as-scene.env-tema{background:radial-gradient(ellipse at 50% 75%,var(--as-tint),var(--bg2))}
@@ -50,9 +48,6 @@
 @keyframes as-star{from{stroke-width:5}to{stroke-width:1.2}}
 .as-map-title{padding:8px 0;font-weight:600}
 .as-empty-map{display:flex;align-items:center;gap:12px;padding:14px}
-.as-atlas{display:block;width:64px;flex:none}
-.as-sky .as-atlas{position:absolute;bottom:3px;left:5px;width:clamp(36px,8vw,70px);pointer-events:none}
-.as-lantern{display:block;float:right;width:66px;pointer-events:none}
 #kn-reference{display:flow-root}
 #as-card-status{display:inline-flex;vertical-align:middle;align-items:center;gap:6px;font-size:13px}
 #as-card-status svg{width:58px}
@@ -73,8 +68,6 @@ html[data-skin="orbita"] #page.pg-in .home-wrap>*{animation:none}
 html[data-skin="orbita"] #page.pg-in{animation:as-arrive .16s ease-out both;animation-delay:var(--el,0ms)}
 .as-choice,.as-resume .btn{transition:background-color .15s,border-color .15s}
 .as-choice:hover{background:var(--as-tint)}
-.ec-nox.ec-run *,.as-history svg *,.as-choice svg *{animation:none!important}
-.ec-no-motion :is(.pip,.ec-art) *{animation:none!important}
 html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-motion="reduced"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0ms!important;transition-duration:0ms!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0ms!important;transition-duration:0ms!important;scroll-behavior:auto!important}}
 @media(max-width:640px){.as-resume{align-items:flex-start;flex-direction:column;gap:13px}.as-resume .btn{width:100%}.as-studio{grid-template-columns:1fr;gap:14px}.as-scene{min-height:140px}.as-art{width:130px}.as-choices{gap:4px}.as-choice{font-size:11px;border-radius:10px}}

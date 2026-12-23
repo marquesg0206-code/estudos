@@ -195,7 +195,6 @@ const ico={
 };
 const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ico[k]}"/></svg>`;
 const ledger=createLedger();
-const studyRoot=new URL('./studyicons/',document.currentScript.src);
 const stageHours=Object.freeze([0,1,2,5,8,10]);
 function stageFor(ms) {
   let stage=0;
@@ -251,15 +250,11 @@ function refreshStages(){
   previousDate=date;
   if(notify)window.dispatchEvent(new CustomEvent('study-stage',{detail:{up}}));
 }
-function initStudyIcons(){
+function initStages(){
   refreshStages();
   // Read Foco's live interval, never count elapsed ticks.
   setInterval(()=>{if(!document.hidden){refreshStages();tick();}},1000);
   document.addEventListener('visibilitychange',refreshStages);
-  const style=document.createElement('link'),script=document.createElement('script');
-  style.rel='stylesheet';style.href=new URL('studyicons.css',studyRoot);
-  script.src=new URL('studyicons.js',studyRoot);
-  document.head.append(style,script);
 }
 let page,root,selected=today(),month=monthOf(selected),view=1;
 let range=[offset(selected,-6),selected],lastDate=selected;
@@ -609,7 +604,7 @@ function attach() {
 function init() {
   page=document.getElementById('page');
   if(!page || !window.__estudos || !window.DS) return;
-  initStudyIcons();
+  initStages();
   new MutationObserver(attach).observe(page,{childList:true});
   new MutationObserver(palette).observe(document.documentElement,{
     attributes:true,attributeFilter:['data-theme','data-skin','data-family','data-surface','data-glass','style']

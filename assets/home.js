@@ -9,9 +9,7 @@ const pad=n=>String(n).padStart(2,'0');
 const date=()=>{const d=new Date();return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')};
 const short=d=>d.slice(8)+'/'+d.slice(5,7);
 const subject=k=>plan.SUBJECTS.find(s=>s.k===k)?.name||k;
-const clockKey='estudos.home.clock';
-let chosen,day,shown,dialog,clockOn=true;
-try{clockOn=localStorage.getItem(clockKey)!=='0'}catch{}
+let chosen,day,shown,dialog;
 const icons={
  play:'M7 4 20 12 7 20Z', arrow:'M5 12h14m-6-6 6 6-6 6',
  time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
@@ -23,30 +21,6 @@ const icons={
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>';
 function pending(s){return s.cards.filter(c=>!c.event&&c.status!=='done').sort((a,b)=>a.date.localeCompare(b.date)||a.order-b.order||String(a.id).localeCompare(String(b.id)))}
 function due(s){return (s.plus?.rv||[]).filter(r=>!r.done&&r.due<=day).sort((a,b)=>a.due.localeCompare(b.due))}
-function queue(){
- const f=app.fc(),used=f.rev[day]||{},end=new Date().setHours(24,0,0,0);
- let fresh=0,reviews=0,learning=0;
- for(const c of f.cards){
-   if(c.st===0)fresh++;
-   else if(c.st===2){if(c.due<end)reviews++;}
-   else if(c.due<=Date.now())learning++;
- }
- return learning+Math.min(fresh,Math.max(0,f.cfg.nw-(used.nw||0)))+Math.min(reviews,Math.max(0,f.cfg.rv-(used.rv||0)));
-}
-function progress(){
- const s=app.state(),goal=s.plus?.goal||{h:10,q:100},monday=plan.addDays(day,-((new Date().getDay()+6)%7));
- let minutes=0,q=0,today=0;
- for(const l of s.logs)if(l.date>=monday&&l.date<=day){
-   if(l.date===day)today+=Number(l.min)||0;else minutes+=Number(l.min)||0;
-   q+=Number(l.q)||0;
- }
- today=window.StudyStages?.ms/60000||today;
- const planned=s.cards.reduce((n,c)=>n+(c.date===day&&!c.event?Number(c.min)||0:0),0);
- const target=planned||Math.round(goal.h*60/7),hours=(minutes+today)/60;
- const hm=n=>Math.floor(n/60)+'h'+pad(Math.floor(n%60));
- const meter=(name,text,v,max)=>'<div><div><b>'+name+'</b><span>'+text+'</span></div><progress aria-label="'+name+'" max="'+Math.max(1,max)+'" value="'+Math.min(max,v)+'"></progress></div>';
- return meter(planned?'Hoje':'Hoje · estimativa',hm(today)+' de '+hm(target),today,target)+meter('Semana',hours.toFixed(1).replace('.',',')+' de '+goal.h+' h · '+q+' de '+goal.q+' questões',hours,goal.h);
-}
 const air=()=>html.dataset.family==='voonoturno';
 const jet='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M29 16q0-2-5-2h-5L11 2H8l4 12-7 1-3-4H1l1 5-1 5h1l3-4 7 1-4 12h3l8-12h5q5 0 5-2Z"/></svg>';
 const net='<svg class="vn-world" viewBox="0 0 620 280" aria-hidden="true"><defs><pattern id="vn-dot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4"/></pattern></defs><path fill="url(#vn-dot)" d="M8 57 49 37 88 40 99 24 160 41 150 62 174 73 149 93 126 118 131 131 112 119 98 122 102 141 128 151 109 151 78 126 57 82 36 68 21 82 16 68ZM155 30 213 9 242 18 219 52 189 64 185 40ZM124 151 158 141 179 157 218 171 207 199 189 207 174 240 163 251 168 264 151 255 148 217 135 195 112 170ZM266 69 292 39 317 53 347 40 404 31 421 21 447 36 511 33 547 51 529 62 499 58 477 89 491 103 470 141 451 132 444 145 458 157 435 151 417 120 396 128 382 151 369 122 346 107 359 131 334 140 323 114 289 100 279 109 259 100 268 84 289 83 297 68 289 57 276 77ZM268 106 304 110 326 143 352 144 336 162 334 187 318 204 303 207 291 173 292 157 264 158 247 138ZM471 189 500 179 506 165 527 183 537 206 519 223 503 211 474 217ZM524 146 555 156 570 171 542 165ZM490 104 508 81 505 96ZM559 235 577 215 581 219 566 240Z"/><path d="M12 210Q233 -76 503 112M151 199Q319 6 559 210" fill="none" stroke="currentColor" stroke-dasharray="4 5"/></svg>';
@@ -66,6 +40,63 @@ function numbers(s){
  const left=Math.max(0,daysBetween(day,s.exam||plan.EXAM));
  return val('Tempo hoje',duration(time),' / '+duration(target),icon('time'))+val('Sequência',streak,streak===1?' dia':' dias',icon('review'))+val('Até a prova',left,left===1?' dia':' dias',jet);
 }
+// Identidade estável entre ciclos, sem escrever no cronograma.
+function syllabus(s){
+ const groups=new Map(), cards=new Map();
+ for(const c of s.cards){
+   if(c.event||!c.topicId)continue;
+   if(!cards.has(c.topicId))cards.set(c.topicId,[]);
+   cards.get(c.topicId).push(c);
+ }
+ for(const t of s.topics){
+   const list=cards.get(t.id);
+   if(!list?.length)continue;
+   const key=t.subj+'|'+String(t.title||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
+   const item=groups.get(key)||{title:t.title,subj:t.subj,done:false,when:'9999'};
+   for(const c of list)if(c.date<item.when)item.when=c.date;
+   const core=list.filter(c=>/\(\d+\s*\/\s*\d+\)/.test(c.session||'')||!/(revisão|revisar|revisao)/i.test(c.session||''));
+   const steps=new Map();
+   for(const c of core.length?core:list){
+     const stage=String(c.session||'').replace(/ciclo\s*\d+/ig,'').trim();
+     steps.set(stage,steps.get(stage)||c.status==='done');
+   }
+   item.done=item.done||[...steps.values()].every(Boolean);
+   groups.set(key,item);
+ }
+ return [...groups.values()].sort((a,b)=>a.when.localeCompare(b.when));
+}
+const percent=(v,n)=>n?Math.round(v*100/n):0;
+function routePanel(s,elapsed){
+ const items=syllabus(s),count=items.filter(t=>t.done).length,total=items.length;
+ const pct=percent(count,total),delta=pct-Math.round(elapsed);
+ const pace=!total?'Sem tópicos':delta>2?'Adiantado':delta< -2?'Atrasado':'No horário';
+ const btn=document.createElement('section');
+ btn.className='vn-route vn-content';
+ btn.innerHTML='<header><h3><button type="button" aria-haspopup="dialog">Rota dos conteúdos '+icon('arrow')+'</button></h3><span>'+pct+'% · '+count+' de '+total+' tópicos</span></header>'+
+ '<div class="vn-track"><i></i>'+Array.from({length:9},(_,i)=>'<b style="left:'+10*(i+1)+'%"></b>').join('')+'<em>'+jet+'</em></div><footer><strong>'+pace+'</strong><span>'+pct+'% visto · '+Math.round(elapsed)+'% do tempo</span></footer>';
+ btn.classList.toggle('at-origin',!pct);btn.querySelector('.vn-track').style.setProperty('--progress',pct+'%');
+ btn.onclick=()=>showScales(items);return btn;
+}
+function showScales(items){
+ const box=document.createElement('dialog');box.className='air-scales';box.setAttribute('aria-label','Rota dos conteúdos');
+ const by=new Map();
+ for(const t of items){if(!by.has(t.subj))by.set(t.subj,[]);by.get(t.subj).push(t)}
+ box.innerHTML='<header><h2>Rota dos conteúdos</h2><button aria-label="Fechar">×</button></header><p>Âmbar indica uma escala visitada. O avião marca o próximo tópico de cada matéria.</p>'+
+ ([...by].map(([k,list])=>{
+   const next=list.find(x=>!x.done),done=list.filter(x=>x.done).length;
+   return '<details '+(k===(shown?.subj||items[0]?.subj)?'open':'')+'><summary><b>'+esc(k)+'</b> '+esc(subject(k))+' <small>'+done+'/'+list.length+'</small></summary>'+
+   list.map(t=>'<div tabindex="0" class="air-stop '+(t.done?'visited':next===t?'current':'')+'" title="'+esc(t.title)+'"><i>'+(next===t?jet:'')+'</i><span>'+esc(t.title)+'</span><small>'+(t.done?'Visitado':next===t?'Atual':'Pendente')+'</small></div>').join('')+'</details>';
+ }).join('')||'<p>Adicione tópicos ao plano para começar.</p>');
+ box.querySelector('button').onclick=()=>box.close();box.onclose=()=>box.remove();
+ document.body.append(box);box.showModal();
+}
+function depart(){
+ const stub=$('.vn-stub'),rect=stub.getBoundingClientRect();
+ const copy=stub.cloneNode(true);copy.className='departure-copy';copy.inert=true;
+ copy.style.cssText='left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
+ copy.innerHTML='<strong>Embarcado</strong>'+jet;
+ document.body.append(copy);copy.onanimationend=e=>{if(e.target===copy)copy.remove()};setTimeout(()=>copy.remove(),1200);
+}
 function boarding(block,s,task,ongoing,reason){
  const now=new Date(),minute=now.getHours()*60+now.getMinutes();
  if(slotDay!==day||slotStart<minute){slotDay=day;slotStart=Math.ceil(minute/5)*5}
@@ -78,10 +109,10 @@ function boarding(block,s,task,ongoing,reason){
    const done=c.status==='done',status=done?'Concluído':c.depart?'Embarcando':'Previsto';
    const at=done?'—':flightTime(start);
    if(!done)start+=Number(c.min)||0;
-   const changed=lastBoard.has(c.id)&&lastBoard.get(c.id)!==status;
-   next.set(c.id,status);
+   const changed=lastBoard.has(c.id)&&lastBoard.get(c.id)!==status+at;
+   next.set(c.id,status+at);
    const name=plan.SUBJECTS.find(x=>x.k===c.subj)?.short||subject(c.subj);
-   return '<div class="vn-row"><time>'+at+'</time><span title="'+esc(c.title)+'">'+esc(name)+'</span><span>'+Number(c.min||0)+'m</span><b class="'+(changed?'vn-change ':'')+(done?'done':c.depart?'now':'')+'">'+status+'</b></div>';
+   return '<div class="vn-row"><time class="'+(changed?'vn-change':'')+'">'+at+'</time><span title="'+esc(c.title)+'">'+esc(name)+'</span><span>'+Number(c.min||0)+'m</span><b class="'+(changed?'vn-change ':'')+(done?'done':c.depart?'now':'')+'">'+status+'</b></div>';
  }).join('');
  lastBoard=next;
  const exam=s.exam||plan.EXAM,span=Math.max(1,daysBetween(plan.START,exam)),pct=Math.max(0,Math.min(100,daysBetween(plan.START,day)*100/span));
@@ -100,20 +131,22 @@ function boarding(block,s,task,ongoing,reason){
  (shown?'<label><input type="checkbox" data-c="status" value="done" data-id="'+esc(shown.id)+'"> Concluir tópico</label>':'')+'</div></section>'+
  '<section class="vn-board"><header><h3>Partidas de hoje</h3><button data-a="nav" data-p="plan">Plano '+icon('arrow')+'</button></header><div class="vn-row vn-cols"><span>Hora</span><span>Matéria</span><span>Min</span><span>Status</span></div><div class="vn-rows">'+(rows||'<p>Sem partidas hoje. Céu limpo.</p>')+'</div><button class="vn-pick" data-hn="choose">Escolher outro conteúdo '+icon('arrow')+'</button></section>'+
  '<div class="vn-nums">'+numbers(s)+'</div><section class="vn-route"><header><h3>Rota até a prova</h3><span>'+Math.round(pct)+'%</span></header><div class="vn-track"><i></i>'+Array.from({length:Math.min(80,Math.floor((span-1)/7))},(_,i)=>'<b style="left:'+((i+1)*700/span)+'%"></b>').join('')+'<em>'+jet+'</em></div><footer><span>Início · '+short(plan.START)+'</span><span>Prova · '+short(exam)+'</span></footer></section>';
+ block.append(routePanel(s,pct));
  const track=$('.vn-track',block);
  track.style.setProperty('--progress',pct+'%');
- const prev=lastPct??pct;lastPct=pct;
+ const prev=lastPct??0;lastPct=pct;
  if(!$('#vn-ambient')){
-   const bg=document.createElement('div');bg.id='vn-ambient';bg.innerHTML=net.replaceAll('vn-dot','vn-bg-dot');document.body.prepend(bg);
+   const bg=document.createElement('div');bg.id='vn-ambient';bg.innerHTML=net.replaceAll('vn-dot','vn-bg-dot');bg.insertAdjacentHTML('beforeend','<span>'+jet+'</span><span>'+jet+'</span>');document.body.prepend(bg);
  }
  try{html.classList.toggle('vn-light',!!JSON.parse(localStorage.getItem('estudos.flight.cabin.v1'))?.light)}catch{}
  page.replaceChildren(block);
+if(drop){const mark=document.createElement('strong');mark.className='air-stamp';mark.textContent='Concluído';mark.style.cssText='position:fixed;z-index:1000;top:26%;right:30%;background:var(--vn-up);pointer-events:none';document.body.append(mark);setTimeout(()=>mark.remove(),950)}
  if(drop&&rect&&html.dataset.motion!=='reduced'&&!html.classList.contains('vn-light')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
    drop.inert=true;drop.setAttribute('aria-hidden','true');
    drop.style.cssText='position:fixed;pointer-events:none;z-index:3;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
    block.append(drop);drop.animate([{transform:'none',opacity:1},{transform:'translateY(64px) rotate(6deg)',opacity:0}],500).finished.then(()=>drop.remove());
  }
- if(lastPct!==undefined&&!matchMedia('(prefers-reduced-motion:reduce)').matches)track.lastElementChild.animate([{transform:'translateX('+prev+'%)'},{transform:'translateX('+pct+'%)'}],{duration:html.dataset.motion==='reduced'||html.classList.contains('vn-light')?0:700,easing:'cubic-bezier(.22,1,.36,1)'});
+ if(prev!==pct&&!matchMedia('(prefers-reduced-motion:reduce)').matches)track.lastElementChild.animate([{transform:'translateX('+prev+'%)'},{transform:'translateX('+pct+'%)'}],{duration:html.dataset.motion==='reduced'||html.classList.contains('vn-light')?0:700,easing:'cubic-bezier(.22,1,.36,1)'});
  $('#hn-hi').textContent='Olá, '+(s.name||'Gabriel');
 }
 function render(){
@@ -127,32 +160,9 @@ function render(){
  const ongoing=m.active&&(!current||shown||!s.cards.some(c=>c.status==='done'&&c.subj===m.subj&&c.title===m.topic));
  if(!ongoing)shown=current;
  const task=ongoing?{subj:m.subj,title:m.topic||'Sessão de estudo',min:shown?.min||m.goal}:current;
- const rest=list.filter(c=>c!==shown),reviews=due(s),late=reviews.filter(r=>r.due<day).length;
- const sim=all.find(c=>c.date>=day&&c.subj==='SIM'&&/simulado/i.test(c.title));
  const reason=ongoing?'Sessão em andamento':!current?'Plano em dia':current.date===day?'Hoje':current.date<day?'Pendente · '+short(current.date):'Próximo ciclo · '+short(current.date);
- const tile=(type,name,info,label,attrs)=>'<button class="panel w hn-tile" '+attrs+'><span>'+icon(type)+name+'</span><strong>'+info+'</strong>'+(label?'<small>'+label+icon('arrow')+'</small>':'')+'</button>';
- const check=(c,label)=>'<label><input type="checkbox" data-c="status" value="done" data-id="'+esc(c.id)+'">'+label+'</label>';
- const picker=ongoing?'<button class="btn ghost" data-a="nav" data-p="timer">Abrir Foco</button>':'<button class="btn ghost" data-hn="choose">Escolher outro conteúdo</button>';
  const block=document.createElement('div');block.id='hn';
  if(air())return boarding(block,s,task,ongoing,reason);
- block.innerHTML='<section class="panel w hn-main"><div class="hn-heading"><span>'+icon('book')+'Estudar agora</span><span>'+reason+'</span></div>'+
- '<div class="hn-task" aria-live="polite">'+(task?'<div class="hn-sub">'+esc(subject(task.subj))+(task.min?' <span>'+icon('time')+Number(task.min)+' min</span>':'')+'</div><h2 title="'+esc(task.title)+'">'+esc(task.title)+'</h2>':'<h2>Planejamento concluído</h2>')+
- '<div class="hn-actions">'+(task?'<button class="btn" '+(m.active?'data-t="open"':'data-hn="start"')+'>'+icon('play')+(m.active?(ongoing?'Retomar foco':'Voltar à sessão ativa'):'Começar')+'</button>':'<button class="btn" data-a="nav" data-p="timer">Abrir Foco</button>')+picker+
- (shown?check(shown,'Concluir tópico'):'')+'</div></div>'+
- (rest.length?'<div class="hn-next"><div class="hn-heading"><b>A seguir hoje</b><button data-a="nav" data-p="plan">Ver plano'+(rest.length>4?' (+'+(rest.length-4)+')':'')+icon('arrow')+'</button></div>'+
- rest.slice(0,4).map(c=>check(c,'<b>'+esc(subject(c.subj))+'</b><span title="'+esc(c.title)+'">'+esc(c.title)+'</span><small>'+Number(c.min||0)+' min</small>')).join('')+'</div>':'')+'</section>'+
- '<div class="hn-tiles">'+tile('review','Revisões',late+(late===1?' atrasada':' atrasadas')+' · '+(reviews.length-late)+' para hoje','Revisar agora','data-hn="review"')+
- tile('cards','Flashcards',queue()+' na fila','Abrir Cards','data-a="nav" data-p="cards"')+
- '<div class="hn-duo">'+tile('quiz','Questões e simulado',sim?'Simulado · '+short(sim.date):'Sem simulado agendado','','data-a="nav" data-p="sim"')+'<button class="hn-qs" data-a="nav" data-p="qs">Meta de '+(s.plus?.goal?.q??100)+' questões na semana'+icon('arrow')+'</button></div></div>'+
- '<div class="panel w hn-progress">'+progress()+'</div>';
- const welcome=document.createElement('section');
- welcome.className='panel w hn-welcome';
- welcome.innerHTML='<button data-pf="open" aria-label="Editar perfil"><span class="hn-avatar"></span><span class="hn-person"><small>Bem-vindo,</small><span class="hn-sign"><b>'+esc(s.name||'Gabriel')+'</b><small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4"/></svg>editar</small></span></span></button><time id="hn-clock"><b></b><span></span></time>';
- $('.hn-avatar',welcome).replaceChildren(...Array.from($('#avchip').childNodes,n=>n.cloneNode(true)));
- block.prepend(welcome);
- page.replaceChildren(block);
- $('#hn-hi').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
- updateClock();
 }
 function openList(mode){
  const s=app.state(),review=mode==='review',list=review?due(s):pending(s);
@@ -188,6 +198,7 @@ page.addEventListener('click',e=>{
  if(b.dataset.hn!=='start'){openList(b.dataset.hn);return;}
  const s=app.state(),c=shown;
  if(!c||app.foco.T().active)return;
+ depart();
  if(s.ui.editLog){
    // Keep an in-progress log edit intact. Delegate directly to the native start handler.
    const fields=document.createElement('div');fields.hidden=true;
@@ -223,32 +234,19 @@ function sync(){
  if(p==='home'&&!$('#hn'))render();
  if(p==='ind')activity();
 }
-function updateClock(){
- const time=$('#hn-clock'),now=new Date();if(!time)return;
- time.hidden=!clockOn;
- if(!clockOn)return;
- const hm=pad(now.getHours())+':'+pad(now.getMinutes());
- if(time.firstChild.textContent!==hm)time.firstChild.textContent=hm;
- time.lastChild.textContent=':'+pad(now.getSeconds());
-}
 function update(){
  if(!$('#hn')||document.hidden)return;
  if(day!==date())render();
- if(air()){if(slotStart<new Date().getHours()*60+new Date().getMinutes()&&!$('#hn :focus')){render();return}if(new Date().getSeconds()%10===0&&$('.vn-nums'))$('.vn-nums').innerHTML=numbers(app.state());return}
- updateClock();
- if(app.foco.T().running&&new Date().getSeconds()%10===0)$('.hn-progress').innerHTML=progress();
+ if(air()){if(slotStart<new Date().getHours()*60+new Date().getMinutes()&&!$('#hn :focus')){render();return}if(new Date().getSeconds()%10===0&&$('.vn-nums')){const el=$('.vn-nums'),v=numbers(app.state());if(el.dataset.value!==v){el.dataset.value=v;el.innerHTML=v}}return}
 }
+const asleep=new IntersectionObserver(entries=>{for(const e of entries)e.target.classList.toggle('air-asleep',!e.isIntersecting)});
+function observeAnimations(){
+ asleep.disconnect();
+ for(const el of document.querySelectorAll('.air-window,#vn-ambient,.as-scene,.fo-scene,.fo-ringw,.ac-ic,.fo-env,.vn-track'))asleep.observe(el)
+}
+new MutationObserver(observeAnimations).observe(document.querySelector('#focus'),{childList:true});
+new MutationObserver(observeAnimations).observe(page,{childList:true});
 $('.top').insertAdjacentHTML('afterbegin','<div id="hn-hi"></div>');
 new MutationObserver(sync).observe(page,{childList:true});
-new MutationObserver(()=>{
- const sw=$('#ap-motion');
- if(!sw||$('#hn-toggle'))return;
- sw.insertAdjacentHTML('afterend','<button type="button" id="hn-toggle" class="ap-sw" role="switch" aria-checked="'+clockOn+'"><span class="t">Mostrar relógio na Início<small>Preferência deste dispositivo</small></span><i></i></button>');
- $('#hn-toggle').onclick=e=>{
-   clockOn=!clockOn;try{localStorage.setItem(clockKey,clockOn?'1':'0')}catch{}
-   e.currentTarget.setAttribute('aria-checked',clockOn);update();
- };
-}).observe(document.body,{childList:true});
-new MutationObserver(()=>{if($('#hn')&&air()!==!!$('#hn.vn'))render()}).observe(html,{attributes:true,attributeFilter:['data-family']});
-sync();update();setInterval(update,1000);
+sync();observeAnimations();update();setInterval(update,1000);
 })();
