@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const src=require('node:fs').readFileSync(__dirname+'/../assets/sync.js','utf8');
+const merge=new Function('const choices=new Map(),preferAccount=false;'+src.slice(src.indexOf('  function equal'),src.indexOf('  const state ='))+';return merge')();
+const base={logs:[],topics:[{id:'t1',title:'Inicial'}]};
+const local={...base,logs:[{id:'a',min:10}]};
+const remote={topics:[{id:'t1',title:'Novo'}],logs:[{id:'b',min:20}]};
+const result=merge(base,local,remote,'');
+assert.deepEqual(result.logs.map(l=>l.min),[10,20]);
+assert.equal(result.topics[0].title,'Novo');
+assert.throws(()=>merge(base,{...local,topics:[{id:'t1',title:'Outro'}]},remote,''),e=>!!e.conflict);
+assert.equal(merge(1,3,5,'seq'),5);
+console.log('Sincronização simulada OK');

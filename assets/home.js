@@ -38,7 +38,7 @@ function numbers(s){
  const target=s.cards.reduce((n,c)=>n+(c.date===day&&!c.event?Number(c.min)||0:0),0)||Math.round((s.plus?.goal?.h??10)*60/7);
  const val=(title,n,unit,svg)=>'<article><div>'+svg+title+'</div><strong>'+n+'</strong><span>'+unit+'</span></article>';
  const left=Math.max(0,daysBetween(day,s.exam||plan.EXAM));
- return val('Tempo hoje',duration(time),' / '+duration(target),icon('time'))+val('Sequência',streak,streak===1?' dia':' dias',icon('review'))+val('Até a prova',left,left===1?' dia':' dias',jet);
+ return val('Tempo hoje',duration(time),' / '+duration(target)+'<progress aria-label="Meta diária de estudo em minutos" max="'+Math.max(1,target)+'" value="'+Math.max(0,Math.min(time,target))+'"></progress>',icon('time'))+val('Sequência',streak,streak===1?' dia':' dias',icon('review'))+val('Até a prova',left,left===1?' dia':' dias',jet);
 }
 // Identidade estável entre ciclos, sem escrever no cronograma.
 function syllabus(s){
@@ -147,7 +147,14 @@ if(drop){const mark=document.createElement('strong');mark.className='air-stamp';
    block.append(drop);drop.animate([{transform:'none',opacity:1},{transform:'translateY(64px) rotate(6deg)',opacity:0}],500).finished.then(()=>drop.remove());
  }
  if(prev!==pct&&!matchMedia('(prefers-reduced-motion:reduce)').matches)track.lastElementChild.animate([{transform:'translateX('+prev+'%)'},{transform:'translateX('+pct+'%)'}],{duration:html.dataset.motion==='reduced'||html.classList.contains('vn-light')?0:700,easing:'cubic-bezier(.22,1,.36,1)'});
- $('#hn-hi').textContent='Olá, '+(s.name||'Gabriel');
+ const hi=$('#hn-hi');
+ hi.textContent='Olá, '+(s.name||'Estudante');
+ if(!s.name || s.name==='Estudante'){
+   hi.textContent='';
+   const edit=document.createElement('button');
+   edit.className='btn sm ghost';edit.dataset.pf='open';edit.textContent='Configurar perfil';
+   hi.append(edit);
+ }
 }
 function render(){
  const s=app.state(),today=date();

@@ -84,6 +84,7 @@
     const s=state(), bk=s.plus?.bk, updated={...s};
     for(const k of fields){if(k in data)updated[k]=data[k];else delete updated[k];}
     if(bk)updated.plus={...updated.plus,bk};
+    window.__estudos.validateBackup(updated);
     localStorage.setItem('estudos_soldado_pe_v1',JSON.stringify(updated));
 
   }
@@ -115,7 +116,7 @@
   }
   async function runSync(manual){
     if(staleTab){if(manual)status('Outra aba atualizou os dados. Reabra o app e tente novamente.');return;}
-    if(busy||!session||!window.__estudos||document.hidden||(!manual&&(pending||editing())))return;
+    if(busy||!session||!window.__estudos||window.__estudos.restoring()||document.hidden||(!manual&&(pending||editing())))return;
     if(!navigator.onLine){status('Offline · alterações neste aparelho.');return;}
     busy=true;refreshButton();status('Sincronizando… Consultando a conta.');
     try{
@@ -135,6 +136,7 @@
       reviewCopy=remote?{owner,data:remote}:null;
       const local=snapshot(), next=remote?merge(base?.state,local,remote.state,''):local;
       const changed=!equal(next,local);
+      window.__estudos.validateBackup({...state(),...next});
       if(preferAccount&&changed)await checkpoint(owner,'before-account-merge',{state:local});
       if(changed&&editing()){status('Aguardando o fim da edição ou da sessão de foco.');return;}
       let revision=remote?.revision||0;
@@ -253,5 +255,5 @@
     if(session)sync(true);
   });
   function schedule(){sync(false);}
-  window.EstudosCloud={panel};setInterval(schedule,15000);window.addEventListener('online',schedule);window.addEventListener('focus',schedule);
+  window.EstudosCloud={panel,isBusy:()=>busy,isStale:()=>staleTab};setInterval(schedule,15000);window.addEventListener('online',schedule);window.addEventListener('focus',schedule);
 })();
