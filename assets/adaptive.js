@@ -2,6 +2,18 @@
 (function(root){
   'use strict';
   const key=(subj,title)=>JSON.stringify([subj,String(title||'').trim().toLowerCase()]);
+  function streak(days,off,today,addDays){
+    const active=new Set(days.filter(d=>d<=today&&!off?.[d]));
+    const calendar=[...new Set([...active,...Object.keys(off||{}).filter(d=>off[d]&&d<=today)])].sort();
+    let cur=0,best=0,prev;
+    for(const d of calendar){
+      if(prev&&addDays(prev,1)!==d)cur=0;
+      if(active.has(d))cur++;
+      best=Math.max(best,cur);prev=d;
+    }
+    if(prev && prev<addDays(today,-1))cur=0;
+    return {cur,best,total:active.size};
+  }
   function analyze(s,today,start,daysLeft){
     const stats=new Map(), pending=new Map(), goal=s.plus?.goal||{h:10,q:100};
     const limit=Number.isInteger(s.plus?.dailyLimit)?Math.max(15,Math.min(720,s.plus.dailyLimit)):240;
@@ -20,9 +32,13 @@
       minutes+=Number(l.min)||0;questions+=Number(l.q)||0;
       if(l.date===today)studied+=Number(l.min)||0;
     }
-    const days=Math.max(1,Math.min(daysLeft,7-Math.round((Date.parse(today)-Date.parse(start))/86400000)));
+    const off=s.plus?.daysOff||{}, resting=!!off[today];
+    let days=Math.max(1,Math.min(daysLeft,7-Math.round((Date.parse(today)-Date.parse(start))/86400000)));
+    const horizon=days;
+    for(let i=0;i<horizon;i++)if(off[new Date(Date.parse(today)+i*86400000).toISOString().slice(0,10)])days--;
+    days=Math.max(1,days);
     const required=Math.max(0,Math.ceil((goal.h*60-minutes)/days));
-    const budget=daysLeft>0?Math.min(required,Math.max(0,Math.floor(limit-studied))):0;
+    const budget=daysLeft>0&&!resting?Math.min(required,Math.max(0,Math.floor(limit-studied))):0;
     const due=(s.plus?.rv||[]).filter(r=>!r.done&&r.due<=today);
     const review=Math.min(budget,Math.max(due.length*10,final?Math.ceil(budget/2):0));
     const byTopic=new Map(s.topics.map(t=>[t.id,t]));
@@ -39,14 +55,14 @@
       pending.set(c.subj,c);
     }
     const ranking=[...stats.values()].sort((a,b)=>b.errors-a.errors||a.rate-b.rate);
-    return {ranking,limit,studied,final,budget,review,required,due:due.length,cards,
-      next:[...pending.values()].slice(0,3),questions:daysLeft>0?Math.ceil(Math.max(0,goal.q-questions)/days):0};
+    return {off,resting,ranking,limit,studied,final,budget,review,required,due:due.length,cards,
+      next:resting?[]:[...pending.values()].slice(0,3),questions:daysLeft>0&&!resting?Math.ceil(Math.max(0,goal.q-questions)/days):0};
   }
   function schedule(model,today,exam,addDays){
     const load=new Map([[today,model.studied]]),moves=[],left=[];
     for(const c of model.cards)if(c.date>=today)load.set(c.date,(load.get(c.date)||0)+(c.min||60));
     const dates=[];
-    for(let day=today;day<exam&&dates.length<90;day=addDays(day,1))dates.push(day);
+    for(let day=today;day<exam&&day<addDays(today,90);day=addDays(day,1))if(!model.off?.[day])dates.push(day);
     for(const c of model.cards){
       if(c.date>=today)continue;
       const cost=c.min||60;
@@ -56,5 +72,5 @@
     }
     return {moves,left};
   }
-  root.EstudosAdaptive={analyze,schedule};
+  root.EstudosAdaptive={analyze,schedule,streak};
 })(typeof window==='undefined'?globalThis:window);

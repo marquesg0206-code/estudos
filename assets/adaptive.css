@@ -14,3 +14,9 @@
 #adaptive-limit{width:100px}
 .move-list{max-height:38vh;overflow:auto;padding-left:20px}
 .move-list li{padding:6px 0}
+#page .rest-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0;font-size:14px}
+#page .rest-actions button{margin-left:auto;color:inherit;border:1px solid color-mix(in srgb,currentColor 28%,transparent);padding:9px 15px;border-radius:20px;font-size:14px;min-height:40px;cursor:pointer}
+#page .rest-actions p{margin:6px 0}
+#page .rest-actions:has([aria-pressed=true]){border-radius:18px;background:color-mix(in srgb,#70bca8 14%,transparent);padding:18px}
+#page .rest-day{outline:2px dashed #58ae98;outline-offset:-3px;background:color-mix(in srgb,#70bca8 16%,transparent)}
+#page .rest-day[aria-pressed=true]{outline-style:solid}

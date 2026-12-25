@@ -779,6 +779,7 @@
     if(data.seq!=null) check(Number.isSafeInteger(data.seq));
     for(const key of ['red','sim','workflow','knowledge','foco']) if(data[key]!=null) check(object(data[key]));
     if(data.plus!=null) check(object(data.plus));
+    if(data.plus?.daysOff!=null) check(object(data.plus.daysOff)&&Object.entries(data.plus.daysOff).every(([day,v])=>date(day)&&v===true));
     if(data.ui?.page) check(Object.hasOwn(FN,data.ui.page));
     const topics = new Set(), cards = new Set();
     for (const t of data.topics) {
@@ -1312,10 +1313,7 @@
   function achStats() {
     var logs = S.logs, byDay = {}, q = 0, min = 0;
     logs.forEach(function (l) { if ((l.min || 0) > 0) byDay[l.date] = (byDay[l.date] || 0) + l.min; q += l.q || 0; min += l.min || 0; });
-    var days = Object.keys(byDay).sort(), best = 0, run = 0, prev = null;
-    days.forEach(function (d) { run = (prev && P.addDays(prev, 1) === d) ? run + 1 : 1; if (run > best) best = run; prev = d; });
-    var t = today(), cur = 0, d0 = byDay[t] ? t : P.addDays(t, -1);
-    while (byDay[d0]) { cur++; d0 = P.addDays(d0, -1); }
+    var {cur,best}=EstudosAdaptive.streak(Object.keys(byDay),S.plus?.daysOff,today(),P.addDays);
     var subs = {}; realCards().forEach(function (c) { var s = subs[c.subj] || (subs[c.subj] = { n: 0, d: 0 }); s.n++; if (c.status === 'done') s.d++; });
     var sd = Object.keys(subs).filter(function (k) { return subs[k].n > 0 && subs[k].d === subs[k].n; }).length;
     var ss = SESS(), pomo = ss.filter(function (x) { return x.kind === 'pomo' && x.done; }).length;
@@ -1449,12 +1447,15 @@
   /* ----- metas ----- */
   function goalHTML() {
     var p = PL(), g = p.goal, ws = weekStart(), t = today(), k = (new Date().getDay() + 6) % 7, a = agg(logsIn(ws, t)), h = a.min / 60;
-    var ph = Math.min(100, Math.round(h / g.h * 100)), pq = Math.min(100, g.q ? Math.round(a.q / g.q * 100) : 100), expH = g.h * (k + 1) / 7, expQ = g.q * (k + 1) / 7;
-    var missed = 0; for (var i = 0; i < k; i++) { if (!agg(logsIn(P.addDays(ws, i), P.addDays(ws, i))).min) missed++; }
-    var rest = 6 - k, needH = Math.max(0, g.h - h), msg;
-    if (h >= g.h && a.q >= g.q) msg = 'Meta da semana batida. Parabéns!';
+    const available=Array.from({length:7},(_,i)=>P.addDays(ws,i)).filter(d=>!isRest(d));
+    const fraction=available.filter(d=>d<=t).length/Math.max(1,available.length);
+    var ph = Math.min(100, Math.round(h / g.h * 100)), pq = Math.min(100, g.q ? Math.round(a.q / g.q * 100) : 100), expH = g.h * fraction, expQ = g.q * fraction;
+    var missed = 0; for (var i = 0; i < k; i++) { if (!isRest(P.addDays(ws,i)) && !agg(logsIn(P.addDays(ws, i), P.addDays(ws, i))).min) missed++; }
+    var rest = available.filter(d=>d>t).length, needH = Math.max(0, g.h - h), msg;
+    if(isRest(t)) msg='Hoje é dia de descanso. A meta semanal continua a mesma.';
+    else if (h >= g.h && a.q >= g.q) msg = 'Meta da semana batida. Parabéns!';
     else if (h + 0.01 >= expH) msg = 'Você está no ritmo' + (needH > 0 ? '. Faltam ' + (needH).toFixed(1).replace('.', ',') + ' h' + (rest > 0 ? ', ou ' + (needH / rest).toFixed(1).replace('.', ',') + ' h por dia até domingo' : '') + '.' : '.');
-    else msg = 'Abaixo do ritmo em ' + (expH - h).toFixed(1).replace('.', ',') + ' h. ' + (rest > 0 ? 'Para fechar a semana: ' + (needH / rest).toFixed(1).replace('.', ',') + ' h por dia até domingo.' : 'Hoje é o último dia da semana.');
+    else msg = 'Abaixo do ritmo em ' + (expH - h).toFixed(1).replace('.', ',') + ' h. ' + (rest > 0 ? 'Para fechar a semana: ' + (needH / rest).toFixed(1).replace('.', ',') + ' h por dia até domingo.' : 'Hoje é o último dia de estudo previsto na semana.');
     var od = overdue().length, un = PL().undo;
     return '<div id="pl-goal"><div class="panel w"><div class="fgrid"><div><label class="f">Meta de horas por semana</label><input class="inp" id="pl-gh" type="number" min="1" max="100" step="0.5" value="' + g.h + '" data-xc="goal"></div><div><label class="f">Meta de questões por semana</label><input class="inp" id="pl-gq" type="number" min="0" max="2000" step="10" value="' + g.q + '" data-xc="goal"></div></div></div>' +
       '<div class="panel w"><h3 style="margin:0 0 10px">Esta semana</h3>' +
@@ -1470,6 +1471,7 @@
   }
   function adaptiveToday(){
     const m=guidance(), days=dayDiff(S.exam,today());
+    if(m.resting)return '<section class="panel w advice"><h3>Hoje é dia de descanso</h3><p>Sem meta diária. Sua sequência fica pausada e os registros são mantidos.</p></section>';
     if(days<=0)return '<section class="panel w advice"><h3>'+(days===0?'Hoje é a prova':'Prova encerrada')+'</h3>Atualize a data da prova para calcular as próximas metas.</section>';
     const metric=(n,t)=>'<div><strong>'+n+'</strong><small>'+t+'</small></div>';
     let available=m.budget-m.review, rows='';
@@ -1614,7 +1616,7 @@
   /* ----- página e home ----- */
   function pagePlus() {
     var T = TABS(); if (['hoje', 'meta', 'proj', 'edital', 'sim', 'erros', 'fis', 'hor', 'bkp', 'fluxo', 'knowledge'].indexOf(T.plus) < 0) T.plus = 'hoje'; plusSync();
-    var body = T.plus === 'knowledge' ? knowledgePage() : T.plus === 'fluxo' ? workflowPage() : T.plus === 'hoje' ? adaptiveToday() + finalBlock() + bkBanner() + fcBlock() + rvBlock() : T.plus === 'meta' ? goalHTML() : T.plus === 'proj' ? projBlock() : T.plus === 'edital' ? edital() : T.plus === 'sim' ? provaPage() : T.plus === 'erros' ? practiceBlock() + errBlock() : T.plus === 'fis' ? fisPage() : T.plus === 'hor' ? horPage() : bkBlock() + ntBlock();
+    var body = T.plus === 'knowledge' ? knowledgePage() : T.plus === 'fluxo' ? workflowPage() : T.plus === 'hoje' ? adaptiveToday() + bkBanner() + (isRest(today())?'':finalBlock()+fcBlock()+rvBlock()) : T.plus === 'meta' ? goalHTML() : T.plus === 'proj' ? projBlock() : T.plus === 'edital' ? edital() : T.plus === 'sim' ? provaPage() : T.plus === 'erros' ? practiceBlock() + errBlock() : T.plus === 'fis' ? fisPage() : T.plus === 'hor' ? horPage() : bkBlock() + ntBlock();
     return '<h1>Metas e revisão</h1>' + segHTML('plus', [['hoje', 'Hoje'], ['fluxo', 'Fluxo de estudo'], ['knowledge', 'Conhecimento'], ['meta', 'Metas'], ['proj', 'Projeção'], ['edital', 'Edital'], ['sim', 'Prova'], ['erros', 'Erros'], ['fis', 'Físico'], ['hor', 'Horários'], ['bkp', 'Backup']]) + body;
   }
   window.__plusHome = function () {
@@ -2894,16 +2896,20 @@
     return s >= 120 ? 4 : (s >= 60 ? 3 : (s >= 30 ? 2 : 1));
   }
   function streaks(act) {
-    var days = Object.keys(act).filter(function (d) { return lvl(act[d]) > 0; }).sort(), set = {}, best = 0, run = 0, prev = null;
-    days.forEach(function (d) { set[d] = 1; });
-    days.forEach(function (d) { run = (prev && dayStr(dayPlus(new Date(d + 'T12:00:00').getTime(), -1)) === prev) ? run + 1 : 1; best = Math.max(best, run); prev = d; });
-    var cur = 0, ms = Date.now();
-    if (!set[dayStr(ms)]) ms = dayPlus(ms, -1);
-    while (set[dayStr(ms)]) { cur++; ms = dayPlus(ms, -1); }
-    return { cur: cur, best: best, total: days.length };
+    return EstudosAdaptive.streak(Object.keys(act).filter(d=>lvl(act[d])>0),S.plus?.daysOff,today(),P.addDays);
+  }
+  function isRest(day){return S.plus?.daysOff?.[day]===true;}
+  function toggleRest(day){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
+    const p=PL(), off=p.daysOff||(p.daysOff={}), before=isRest(day);
+    if(before)delete off[day];else off[day]=true;
+    save();
+    if(SAVEERR){if(before)off[day]=true;else delete off[day];return;}
+    toast(before?'Descanso removido.':'Descanso marcado. Sua sequência está preservada.');
   }
   function actText(d, o) {
     var dt = new Date(d + 'T12:00:00'), lb = DOWS[(dt.getDay() + 6) % 7] + ', ' + dmy(d);
+    if(isRest(d))return lb+': descanso'+(o?.min?' · '+fmt(o.min):'');
     if (!o || !lvl(o)) return lb + ': sem estudo registrado';
     var p = []; if (o.min) p.push(fmt(o.min)); if (o.q) p.push(o.q + ' questões'); if (o.c) p.push(o.c + ' cards');
     return lb + ': ' + p.join(' · ');
@@ -2915,9 +2921,9 @@
     for (i = 0; i < off; i++) cells += '<i class="hc out"></i>';
     for (i = 0; i < n; i++) {
       var dt = new Date(y, 0, 1 + i), ds = dayStr(dt.getTime()), o = act[ds], l = lvl(o), col = Math.floor((i + off) / 7);
-      if (l) { studied++; mins += o.min; qs += o.q; cs += o.c; }
+      if (l) { if(!isRest(ds))studied++; mins += o.min; qs += o.q; cs += o.c; }
       if (dt.getDate() === 1 && col - lastCol >= 3) { mon += '<span style="left:calc(' + col + ' * (var(--hc) + var(--hg)))">' + MONTHS[dt.getMonth()].slice(0, 3) + '</span>'; lastCol = col; }
-      cells += '<i class="hc l' + l + (ds === td ? ' today' : '') + (S.ui.hday === ds ? ' sel' : '') + '" data-h="' + ds + '" title="' + esc(actText(ds, o)) + '"></i>';
+      cells += '<i class="hc l' + l + (isRest(ds)?' rest-day':'') + (ds === td ? ' today' : '') + (S.ui.hday === ds ? ' sel' : '') + '" data-h="' + ds + '" title="' + esc(actText(ds, o)) + '"></i>';
     }
     var cols = Math.ceil((n + off) / 7), sk = streaks(act), sel = S.ui.hday && S.ui.hday.slice(0, 4) === String(y) ? S.ui.hday : null;
     var leg = '<div class="heatleg">Menos ' + [0, 1, 2, 3, 4].map(function (k) { return '<i class="hc l' + k + '"></i>'; }).join('') + ' Mais</div>';
@@ -4274,5 +4280,5 @@ oBuild();
   var LZ = 0, LZT = 0;
   window.__lazy = function () { clearTimeout(LZT); LZT = setTimeout(function () { if (document.hidden) return; try { if (window.__ach) window.__ach(); if (window.__plus) window.__plus(); } catch (e) {} }, 400); };
   document.addEventListener('visibilitychange', function () { document.documentElement.setAttribute('data-hidden', document.hidden ? '1' : '0'); });
-  window.__estudos = { restoring:()=>restoring, validateBackup, foco: { FO: FO, SESS: SESS, T: T, evoHours: evoHours, stageOf: stageOf, STAGES: STAGES, VARIANTS: VARIANTS, pomoStep: pomoStep, dispSec: dispSec, finishSession: finishSession, renderFocus: renderFocus }, state: function () { return S; }, render: render, syncRev: syncRev, revTick: revTick, enemFits: enemFits, fc: FC, sched: fcSched };
+  window.__estudos = { isRest,toggleRest, restoring:()=>restoring, validateBackup, foco: { FO: FO, SESS: SESS, T: T, evoHours: evoHours, stageOf: stageOf, STAGES: STAGES, VARIANTS: VARIANTS, pomoStep: pomoStep, dispSec: dispSec, finishSession: finishSession, renderFocus: renderFocus }, state: function () { return S; }, render: render, syncRev: syncRev, revTick: revTick, enemFits: enemFits, fc: FC, sched: fcSched };
 })();

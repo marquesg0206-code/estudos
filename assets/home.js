@@ -33,12 +33,11 @@ function numbers(s){
  const studied=new Set(s.logs.filter(x=>+x.min>0).map(x=>x.date));
  const time=window.StudyStages?.ms/60000||s.logs.reduce((m,l)=>m+(l.date===day?+l.min||0:0),0);
  if(time>0)studied.add(day);
- let streak=0;
- for(let d=studied.has(day)?day:plan.addDays(day,-1);studied.has(d);d=plan.addDays(d,-1))streak++;
+ const streak=EstudosAdaptive.streak([...studied],s.plus?.daysOff,day,plan.addDays).cur;
  const target=s.cards.reduce((n,c)=>n+(c.date===day&&!c.event?Number(c.min)||0:0),0)||Math.round((s.plus?.goal?.h??10)*60/7);
  const val=(title,n,unit,svg)=>'<article><div>'+svg+title+'</div><strong>'+n+'</strong><span>'+unit+'</span></article>';
  const left=Math.max(0,daysBetween(day,s.exam||plan.EXAM));
- return val('Tempo hoje',duration(time),' / '+duration(target)+'<progress aria-label="Meta diária de estudo em minutos" max="'+Math.max(1,target)+'" value="'+Math.max(0,Math.min(time,target))+'"></progress>',icon('time'))+val('Sequência',streak,streak===1?' dia':' dias',icon('review'))+val('Até a prova',left,left===1?' dia':' dias',jet);
+ return (app.isRest(day)?val('Descanso',duration(time),' registrados',icon('time')):val('Tempo hoje',duration(time),' / '+duration(target)+'<progress aria-label="Meta diária de estudo em minutos" max="'+Math.max(1,target)+'" value="'+Math.max(0,Math.min(time,target))+'"></progress>',icon('time')))+val('Sequência',streak,streak===1?' dia':' dias',icon('review'))+val('Até a prova',left,left===1?' dia':' dias',jet);
 }
 // Identidade estável entre ciclos, sem escrever no cronograma.
 function syllabus(s){
@@ -131,6 +130,16 @@ function boarding(block,s,task,ongoing,reason){
  (shown?'<label><input type="checkbox" data-c="status" value="done" data-id="'+esc(shown.id)+'"> Concluir tópico</label>':'')+'</div></section>'+
  '<section class="vn-board"><header><h3>Partidas de hoje</h3><button data-a="nav" data-p="plan">Plano '+icon('arrow')+'</button></header><div class="vn-row vn-cols"><span>Hora</span><span>Matéria</span><span>Min</span><span>Status</span></div><div class="vn-rows">'+(rows||'<p>Sem partidas hoje. Céu limpo.</p>')+'</div><button class="vn-pick" data-hn="choose">Escolher outro conteúdo '+icon('arrow')+'</button></section>'+
  '<div class="vn-nums">'+numbers(s)+'</div><section class="vn-route"><header><h3>Rota até a prova</h3><span>'+Math.round(pct)+'%</span></header><div class="vn-track"><i></i>'+Array.from({length:Math.min(80,Math.floor((span-1)/7))},(_,i)=>'<b style="left:'+((i+1)*700/span)+'%"></b>').join('')+'<em>'+jet+'</em></div><footer><span>Início · '+short(plan.START)+'</span><span>Prova · '+short(exam)+'</span></footer></section>';
+ const resting=app.isRest(day);
+ const row=document.createElement('div');
+ row.className='rest-actions';
+ row.innerHTML='<button type="button" class="btn sm ghost" aria-pressed="'+resting+'">'+(resting?'Desfazer descanso':'Marcar descanso hoje')+'</button>';
+ row.firstChild.onclick=()=>{app.toggleRest(day);render();$('.rest-actions button')?.focus({preventScroll:true});};
+ if(resting && !ongoing){
+   $('.vn-pass',block).remove();$('.vn-board',block).remove();
+   row.insertAdjacentHTML('afterbegin','<div><h2>Hoje é dia de descanso</h2><p>Sua sequência está preservada. As atividades continuam no plano.</p></div>');
+ }
+ block.prepend(row);
  block.append(routePanel(s,pct));
  const track=$('.vn-track',block);
  track.style.setProperty('--progress',pct+'%');

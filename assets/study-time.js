@@ -273,11 +273,13 @@ function cellLabel(k,ms) {
 }
 function dayCell(k,d) {
   const classes=['st-day','st-l'+tier(d.total)];
+  const rest=window.__estudos.isRest(k);
+  if(rest)classes.push('rest-day');
   if(monthOf(k)!==month) classes.push('st-other');
   const isToday=k===lastDate,active=selected===k;
-  return `<button type="button" class="${classes.join(' ')}" data-day="${k}" aria-label="${cellLabel(k,d.total)}"
+  return `<button type="button" class="${classes.join(' ')}" data-day="${k}" aria-label="${cellLabel(k,d.total)}${rest?', descanso':''}"
     aria-pressed="${active}" tabindex="${active?0:-1}" ${isToday?'aria-current="date"':''}>
-    <span>${+k.slice(8)}</span><b>${duration(d.total)}</b></button>`;
+    <span>${+k.slice(8)}</span><b>${rest&&!d.total?'Folga':duration(d.total)}</b></button>`;
 }
 function calendar(data) {
   const {keys,total}=data.monthly(month);
@@ -294,7 +296,11 @@ function calendar(data) {
 }
 function details(d) {
   const label=dayName(selected)+', '+long(selected)+(selected.slice(0,4)!==month.slice(0,4)?' de '+selected.slice(0,4):'');
-  const title=`<h2 id="st-date" aria-live="polite">${label}</h2>`;
+  const rest=window.__estudos.isRest(selected);
+  const title=`<h2 id="st-date" aria-live="polite">${label}</h2>
+    <div class="rest-actions"><span>${rest?'Descanso · sequência preservada':'O descanso pausa a sequência sem somar um dia.'}</span>
+    <button type="button" class="btn sm ghost" data-rest aria-pressed="${rest}">${rest?'Desfazer descanso':'Marcar descanso'}</button></div>`;
+  if(rest&&!d.total)return title;
   if(!d.total){
     const peak=stages.bestOn(selected,0);
     return title+'<p class="st-empty">Nenhum estudo registrado neste dia.'+(peak?' Recorde do dia '+peak+'.':'')+'</p>';
@@ -430,6 +436,10 @@ function selectView(index) {
 function click(e) {
   const b=e.target.closest('button');
   if(!b || b.disabled) return;
+  if(b.hasAttribute('data-rest')){
+    window.__estudos.toggleRest(selected);
+    paint();query('[data-rest]')?.focus({preventScroll:true});return;
+  }
   const {day,view:tab,go,jump}=b.dataset;
   if(day) pick(day);
   else if(go) move(go);
