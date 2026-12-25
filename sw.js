@@ -1,10 +1,10 @@
 /* App offline: sempre tenta a versão nova na internet; sem conexão, usa a cópia salva. */
-const CACHE = 'estudos-app-v18-revisao2';
-const SHELL = ['./assets/backup.js','./assets/jszip.min.js','./assets/revisao.css','./assets/aviation.css','./assets/fonts/InterVariable.woff2','./assets/fonts/Inter-SemiBoldItalic.woff2','./assets/fonts/JetBrainsMono-Bold.woff2','./assets/fonts/JetBrainsMono-Medium.woff2','./assets/flight-map.js','./assets/flight.js','./assets/flight.css', './assets/home.js', './assets/home.css', './assets/study-time.js', './assets/study-time.css', './assets/companions-3d.js', './assets/companion-mesh.js', './assets/ibge.js', './assets/sync.js', './assets/interface.css', './assets/companions.js', './assets/workspace.js', './assets/workspace.css', './assets/knowledge.js', './assets/knowledge.css', './', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg', './icons/favicon.ico', './icons/apple-touch-icon.png'];
+const CACHE = 'estudos-app-v19-estudo2';
+const SHELL = ['./assets/app.js','./assets/base.css','./assets/orbita.css','./assets/theme.js','./assets/plan.js','./assets/adaptive.js','./assets/adaptive.css','./assets/backup.js','./assets/jszip.min.js','./assets/revisao.css','./assets/aviation.css','./assets/fonts/InterVariable.woff2','./assets/fonts/Inter-SemiBoldItalic.woff2','./assets/fonts/JetBrainsMono-Bold.woff2','./assets/fonts/JetBrainsMono-Medium.woff2','./assets/flight-map.js','./assets/flight.js','./assets/flight.css', './assets/home.js', './assets/home.css', './assets/study-time.js', './assets/study-time.css', './assets/companions-3d.js', './assets/companion-mesh.js', './assets/ibge.js', './assets/sync.js', './assets/interface.css', './assets/companions.js', './assets/workspace.js', './assets/workspace.css', './assets/knowledge.js', './assets/knowledge.css', './', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg', './icons/favicon.ico', './icons/apple-touch-icon.png'];
 const LIBS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(path=>new Request(path,{cache:'reload'})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

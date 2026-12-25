@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict');
+const plan=require('../assets/plan.js');
+require('../assets/adaptive.js');
+const {analyze,schedule}=global.EstudosAdaptive;
+const today='2026-12-25', start='2026-12-21';
+const data={...plan.buildPlan(),logs:[],plus:{goal:{h:10,q:100},dailyLimit:360}};
+const baseline=JSON.stringify(data);
+const a=analyze(data,today,start,65);
+assert.equal(a.budget,200);
+assert.equal(a.questions,34);
+const {moves,left}=schedule(a,today,'2027-02-28',plan.addDays);
+assert.ok(moves.length&&left.length);
+assert.equal(JSON.stringify(data),baseline);
+const minutes=new Map();
+for(const card of a.cards.filter(c=>c.date>=today)) minutes.set(card.date,(minutes.get(card.date)||0)+card.min);
+for(const {day,card} of moves){
+ assert.ok(day>=today && day<'2027-02-28');
+ minutes.set(day,(minutes.get(day)||0)+card.min);
+ assert.ok(minutes.get(day)<=360);
+}
+const t=data.topics[0];
+data.ans=[false,true,false].map(ok=>({ok,subj:t.subj,topic:t.title}));
+data.logs=[{date:today,min:100,q:40}];
+const b=analyze(data,today,start,30);
+assert.equal(b.ranking[0].rate,33);
+assert.equal(b.ranking[0].errors,2);
+assert.equal(b.budget,167);
+assert.equal(b.questions,20);
+assert.equal(b.review,84);
+assert.equal(analyze(data,today,start,0).budget,0);
+assert.equal(schedule(b,today,today,plan.addDays).moves.length,0);
+data.plus.dailyLimit=100;
+assert.equal(analyze(data,today,start,10).budget,0);
+console.log('Plano, revisão, limites e diagnóstico OK');

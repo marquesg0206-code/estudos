@@ -1,7 +1,7 @@
 const fs=require('node:fs'), assert=require('node:assert/strict');
-const html=fs.readFileSync(__dirname+'/../index.html','utf8');
-for(const m of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new Function(m[1]);
-new Function(html.slice(html.indexOf('/* Plano de estudos:'),html.indexOf('</script>',html.indexOf('/* Plano de estudos:'))))();
+const html=fs.readFileSync(__dirname+'/../assets/app.js','utf8');
+new Function(html);
+require('../assets/plan.js');
 const LS='test', S={v:1,exam:PLAN.EXAM,...PLAN.buildPlan(),logs:[],plus:{bk:{}}};
 const old=JSON.stringify(S), data={...S,name:'Teste'};
 let ok=true,full=false,broken=false,copy;

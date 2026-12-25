@@ -1,0 +1,60 @@
+/* Cálculos locais. Nenhuma função altera os registros recebidos. */
+(function(root){
+  'use strict';
+  const key=(subj,title)=>JSON.stringify([subj,String(title||'').trim().toLowerCase()]);
+  function analyze(s,today,start,daysLeft){
+    const stats=new Map(), pending=new Map(), goal=s.plus?.goal||{h:10,q:100};
+    const limit=Number.isInteger(s.plus?.dailyLimit)?Math.max(15,Math.min(720,s.plus.dailyLimit)):240;
+    const final=daysLeft>0 && daysLeft<=30;
+    for(const a of s.ans||[]){
+      if(typeof a.ok!=='boolean'||!a.subj)continue;
+      const id=key(a.subj,a.topic);
+      const t=stats.get(id)||{subj:a.subj,title:a.topic||'Sem assunto',total:0,correct:0};
+      t.total++; t.correct+=Number(a.ok); t.errors=t.total-t.correct;
+      t.rate=Math.round(t.correct*100/t.total);
+      stats.set(id,t);
+    }
+    let studied=0,minutes=0,questions=0;
+    for(const l of s.logs){
+      if(l.date<start||l.date>today)continue;
+      minutes+=Number(l.min)||0;questions+=Number(l.q)||0;
+      if(l.date===today)studied+=Number(l.min)||0;
+    }
+    const days=Math.max(1,Math.min(daysLeft,7-Math.round((Date.parse(today)-Date.parse(start))/86400000)));
+    const required=Math.max(0,Math.ceil((goal.h*60-minutes)/days));
+    const budget=daysLeft>0?Math.min(required,Math.max(0,Math.floor(limit-studied))):0;
+    const due=(s.plus?.rv||[]).filter(r=>!r.done&&r.due<=today);
+    const review=Math.min(budget,Math.max(due.length*10,final?Math.ceil(budget/2):0));
+    const byTopic=new Map(s.topics.map(t=>[t.id,t]));
+    function score(c){
+      const row=stats.get(key(c.subj,byTopic.get(c.topicId)?.title||c.title));
+      const weak=row?.total>=3&&row.rate<70;
+      return (weak?(final?10:5):0)+(c.imp==='alta'?4:c.imp==='media'?2:0)+(c.date<today?2:0);
+    }
+    const cards=s.cards.filter(c=>!c.event&&c.status!=='done');
+    const scores=new Map(cards.map(c=>[c,score(c)]));
+    cards.sort((a,b)=>scores.get(b)-scores.get(a)||a.date.localeCompare(b.date)||a.order-b.order);
+    for(const c of cards){
+      if(c.date>today||pending.has(c.subj))continue;
+      pending.set(c.subj,c);
+    }
+    const ranking=[...stats.values()].sort((a,b)=>b.errors-a.errors||a.rate-b.rate);
+    return {ranking,limit,studied,final,budget,review,required,due:due.length,cards,
+      next:[...pending.values()].slice(0,3),questions:daysLeft>0?Math.ceil(Math.max(0,goal.q-questions)/days):0};
+  }
+  function schedule(model,today,exam,addDays){
+    const load=new Map([[today,model.studied]]),moves=[],left=[];
+    for(const c of model.cards)if(c.date>=today)load.set(c.date,(load.get(c.date)||0)+(c.min||60));
+    const dates=[];
+    for(let day=today;day<exam&&dates.length<90;day=addDays(day,1))dates.push(day);
+    for(const c of model.cards){
+      if(c.date>=today)continue;
+      const cost=c.min||60;
+      const day=dates.find(d=>(load.get(d)||0)+cost<=model.limit);
+      if(!day){left.push(c);continue;}
+      moves.push({card:c,day});load.set(day,(load.get(day)||0)+cost);
+    }
+    return {moves,left};
+  }
+  root.EstudosAdaptive={analyze,schedule};
+})(typeof window==='undefined'?globalThis:window);

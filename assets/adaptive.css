@@ -1,0 +1,16 @@
+#page .advice{padding:clamp(16px,2vw,26px);margin:14px 0;overflow-wrap:anywhere}
+.advice h3,.advice p{margin:0 0 12px;line-height:1.5}
+.advice .brief{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px;margin:14px 0}
+.advice .brief div{padding:14px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent)}
+.advice .brief strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.advice small{font-size:13px;opacity:.86}
+.advice .rank{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.advice .rank span{flex:1 1 200px}
+.advice .rank b{font-size:14px}
+.advice .row{flex-wrap:wrap;gap:10px}
+.advice summary{cursor:pointer;padding:10px 0;font-weight:600}
+.advice progress{width:100%;height:7px;accent-color:#598df5}
+.advice .practice{display:block;text-align:left;white-space:normal;height:auto;padding:12px;width:100%;margin:6px 0}
+#adaptive-limit{width:100px}
+.move-list{max-height:38vh;overflow:auto;padding-left:20px}
+.move-list li{padding:6px 0}
