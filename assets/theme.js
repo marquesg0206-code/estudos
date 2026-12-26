@@ -1,5 +1,5 @@
 (function(){'use strict';
-  var KEY = 'estudos_soldado_pe_v1'; /* chave de dados: NÃO renomear (preserva os dados do usuário) */
+  var KEY = window.StudyProfiles.key('estudos_soldado_pe_v1'); /* chave de dados: NÃO renomear (preserva os dados do usuário) */
   var root = document.documentElement;
 
   /* ---------- utilidades de cor ---------- */

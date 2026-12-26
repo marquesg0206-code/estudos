@@ -2,9 +2,10 @@
 <html lang="pt-BR" data-theme="dark" data-skin="orbita" data-family="voonoturno">
 <head>
 <meta charset="utf-8">
+<meta name="estudos-billing" content="disabled">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ESTUDOS</title>
-<meta name="description" content="ESTUDOS: plataforma pessoal de organização, planejamento e acompanhamento da aprendizagem.">
+<title>ASTRA</title>
+<meta name="description" content="ASTRA: plataforma pessoal de organização, planejamento e acompanhamento da aprendizagem.">
 <meta name="theme-color" id="tcolor" content="#14121C">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.ico" sizes="48x48">
@@ -12,13 +13,15 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ESTUDOS">
+<meta name="apple-mobile-web-app-title" content="ASTRA">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="assets/app.js" as="script">
 <link rel="stylesheet" href="assets/knowledge.css">
+<script src="assets/profiles.js"></script>
 <script src="assets/knowledge.js"></script>
 <link rel="stylesheet" href="assets/workspace.css">
 <script src="assets/workspace.js"></script>
+<link rel="stylesheet" href="assets/home.css">
 <script src="assets/ibge.js"></script>
 
 <script src="assets/backup.js"></script>
@@ -32,12 +35,15 @@
 <link rel="stylesheet" href="assets/aviation.css">
 <link rel="stylesheet" href="assets/revisao.css">
 <link rel="stylesheet" href="assets/adaptive.css">
+<link rel="stylesheet" href="assets/start.css">
+<link rel="stylesheet" href="assets/plans.css">
+<link rel="stylesheet" href="assets/astra.css">
 </head>
 <body>
+<script src="assets/astra.js"></script>
 <aside class="side">
-  <div class="brand">ESTUDOS<i></i></div>
+  <div class="brand">ASTRA<i></i></div>
   <nav class="nav" id="nav" aria-label="Seções de estudo"></nav>
-  <div class="sidefoot">Backup<a data-a="export">Exportar dados</a><a data-a="import">Importar dados</a><a data-a="reset">Restaurar plano</a></div>
 </aside>
 <main class="main">
   <div class="top">
@@ -54,6 +60,11 @@
 <script>window.COMPACT=true;</script>
 <script src="assets/plan.js"></script>
 <script src="assets/adaptive.js"></script>
+<script src="assets/billing.js"></script>
+<script src="assets/plans.js"></script>
+<script src="assets/start.js"></script>
+<script src="assets/radar.js"></script>
+<script src="assets/home.js"></script>
 <script src="assets/app.js"></script>
 <script>if("serviceWorker"in navigator&&/^https?:/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>

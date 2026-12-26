@@ -199,7 +199,7 @@ function hide() {
 function tick(now) {
   frame = 0;
   if (!host || !host.isConnected || document.hidden || !visible || lost || model!==state.key) return;
-  const animate = motion() && state.mood!=='rest';
+  const animate = motion() && (state.mood==='run' || state.mood==='done');
   if (!last || now-last>=15 || !animate) {
     if (last && animate) elapsed += Math.min(.12,(now-last)/1000);
     last = now;
@@ -346,7 +346,7 @@ function mount() {
 .ec-no-motion .ec-tempo,html[data-motion="reduced"] .ec-tempo{display:none}
 @media(prefers-reduced-motion:reduce){.ec-tempo{display:none}}`;
   document.head.appendChild(style);
-  const prefKey = 'estudos.companions3d.v1';
+  const prefKey = window.StudyProfiles.key('estudos.companions3d.v1');
   let enabled = true, bpm = 90, timer = 0;
   const artwork = new MutationObserver(records=>{
     if (records.some(r=>Array.from(r.removedNodes).includes(canvas))) sync();

@@ -140,7 +140,7 @@
     ]
   };
   var COMPACT = !!window.COMPACT;
-  var LS = 'estudos_soldado_pe_v1';
+  var LS = window.StudyProfiles.key('estudos_soldado_pe_v1');
   var STATUS = [['todo', 'A fazer'], ['doing', 'Iniciado'], ['review', 'Revisar'], ['done', 'Finalizado']];
   var MODES = ['Questões', 'Aula', 'Leitura'];
   var IMPL = { alta: 'Incidência alta', media: 'Incidência média', baixa: 'Incidência baixa' };
@@ -192,6 +192,13 @@
     S = { v: 1, name: old.name || 'Estudante', exam: P.EXAM, timer: old.timer, ans: old.ans, myqs: old.myqs, rev: old.rev, fc: old.fc, profile: old.profile, subj: old.subj, theme: old.theme || 'dark', skin: old.skin || 'orbita', look: old.look || DS.norm(null), foco: old.foco, sess: old.sess, ach: old.ach, plus: old.plus, workflow: old.workflow, topics: pl.topics, cards: pl.cards, logs: keepLogs ? (old.logs || []) : [], seq: 5000,
       ui: { page: 'home', week: curWeek(), view: 'days', mat: 'LP', per: 'week', off: 0, editLog: null } };
   }
+  const originalStart=P.START,originalWeeks=P.WEEKS;
+  function calendarBounds(){
+    const start=S.plus?.planStart;
+    P.START=start||originalStart;
+    P.WEEKS=start?Math.min(520,Math.max(1,Math.ceil(dayDiff(S.exam,start)/7),...S.cards.slice(0,5000).map(c=>weekOf(c.date)+1))):originalWeeks;
+    S.ui.week=Math.max(0,Math.min(S.ui.week||0,P.WEEKS-1));
+  }
   function load() {
     var raw = null;
     try { raw = localStorage.getItem(LS); } catch (e) {}
@@ -201,6 +208,7 @@
     S.ui.week = S.ui.week == null ? curWeek() : S.ui.week;
     S.ui.view = S.ui.view || 'days'; S.ui.mat = S.ui.mat || 'LP'; S.ui.per = S.ui.per || 'week'; S.ui.off = S.ui.off || 0;
     S.ui.page = S.ui.page || 'home';
+    calendarBounds();
     S.rev = S.rev || [];
     FC();
     if (S.ui.page === 'stats') { S.ui.page = 'ind'; (S.ui.tabs = S.ui.tabs || {}).ind = 'stats'; }
@@ -253,31 +261,6 @@
       '<div class="cm">' + (showDate ? DOWS[dowOf(c.date)] + ' ' + ddmm(c.date) + ' · ' : '') + esc(c.session || '') + (c.session ? ' · ' : '') + (c.min || 0) + ' min</div>' +
       '<div class="sel"><select data-c="status" data-id="' + c.id + '" title="Status">' + so + '</select><select data-c="mode" data-id="' + c.id + '" title="Como concluir">' + mo + '</select></div>' +
       (COMPACT ? '<div class="sel" style="margin-top:5px"><select data-c="day" data-id="' + c.id + '" title="Mover para o dia">' + dayOpts + '</select></div>' : '') + '</div>';
-  }
-
-  function pageHome() {
-    var t = today(), inPlan = weekOf(t) >= 0 && weekOf(t) < P.WEEKS, list = cardsOfDate(t), label = 'Hoje no planejamento', d = t;
-    if (!list.length) {
-      var dates = {}; S.cards.forEach(function (c) { if (c.date >= t) dates[c.date] = 1; });
-      var nx = Object.keys(dates).sort()[0];
-      if (nx) { d = nx; list = cardsOfDate(nx); label = (nx === t ? 'Hoje' : 'Próximo dia de estudo') + ': ' + DOW[dowOf(nx)] + ', ' + dmy(nx); }
-    } else label = 'Hoje no planejamento · ' + DOW[dowOf(t)];
-    var all = realCards(), done = all.filter(function (c) { return c.status === 'done'; }).length;
-    var tot = agg(S.logs);
-    var items = list.map(function (c) {
-      return '<div class="lcard"><div class="t"><span>' + esc(c.title) + '</span><span class="muted">' + (c.min || 0) + ' min</span></div><div class="row">' + stag(c.subj) + itag(c.imp) + '<span class="muted">' + esc(c.session || '') + ' · ' + stLabel(c.status) + '</span></div></div>';
-    }).join('') || '<div class="empty">Nada agendado para este dia.</div>';
-    function flips(prefix, from, to) { var o = ''; for (var i = from; i < to; i++) o += '<div class="flip" id="' + prefix + i + '">0</div>'; return o; }
-    return resumeCard() + '<div class="home-wrap"><div class="welcome"><button class="wav" data-pf="open" aria-label="Editar perfil">' + avHTML() + '</button><span class="wl">Bem-vindo,</span><span class="wn" data-pf="open" title="Editar nome e perfil">' + esc(S.name || 'Estudante') + '<i class="wedit">✎ editar</i></span></div><div class="dateline" id="dateline"></div>' +
-      '<div class="clock" id="clock">' + flips('c', 0, 2) + '<span class="colon">:</span>' + flips('c', 2, 4) + '<span class="colon">:</span>' + flips('c', 4, 6) + '</div>' +
-      '<div class="cdwrap"><div class="cdl">Contagem regressiva para a prova</div><div class="clock sm" id="cdclock">' + flips('d', 0, 3) + '</div><div class="cdsub"><b id="cdword">dias</b> · ' + dmy(S.exam) + '</div></div>' +
-      quoteHTML() + '</div>' +
-      '<div class="tiles"><div class="tile t-pink"><div class="l">Tópicos finalizados</div><div class="v">' + done + ' de ' + all.length + '</div><span class="s">' + (all.length ? Math.round(done / all.length * 100) : 0) + '%</span></div>' +
-      '<div class="tile t-blue"><div class="l">Tempo estudado</div><div class="v">' + fmt(tot.min) + '</div><span class="s">' + S.logs.length + ' registros</span></div>' +
-      '<div class="tile t-yellow"><div class="l">Acertos em questões</div><div class="v">' + (tot.pct == null ? '—' : tot.pct + '%') + '</div><span class="s">' + tot.q + ' questões</span></div>' +
-      '<div class="tile t-mint"><div class="l">Semana do plano</div><div class="v">' + (inPlan ? (weekOf(t) + 1) + ' de ' + P.WEEKS : 'Começa em ' + Math.max(0, -dayDiff(t, P.START)) + ' d') + '</div><span class="s">02/11/2026 a 28/02/2027</span></div></div>' +
-      workspaceHome() + (window.__plusHome ? window.__plusHome() : '') + '<div class="panel w"><h3 style="margin:0 0 10px">' + esc(label) + '</h3>' + items + '</div>' +
-      '<div style="height:14px"></div>' + profileHTML() + (COMPACT ? '<div class="panel" style="margin-top:14px"><b>Backup</b><div class="row" style="margin-top:8px"><button class="btn sm" data-a="export">Exportar</button><button class="btn sm ghost" data-a="import">Importar</button><button class="btn sm ghost" data-a="reset">Restaurar plano</button></div><p class="muted" style="font-size:12px;margin:8px 0 0">Esta versão guarda os dados só neste aparelho. Para levar o progresso do computador para cá (ou o contrário), exporte e importe o arquivo de backup.</p></div>' : '');
   }
 
   function pagePlan() {
@@ -568,7 +551,7 @@
   });
 
   /* ---------- render ---------- */
-  var FN = { home: pageHome, plan: pagePlan, cycles: pageCycles, subjects: pageSubjects, stats: pageStats, time: pageTime, timer: pageFocus, qs: pageQs, sim: pageSim, red: pageRed, ind: pagePerf, mat: pageMat, cards: pageCards, plus: pagePlus };
+  var FN = { home: null, plan: pagePlan, cycles: pageCycles, subjects: pageSubjects, stats: pageStats, time: pageTime, timer: pageFocus, qs: pageQs, sim: pageSim, red: pageRed, ind: pagePerf, mat: pageMat, cards: pageCards, plus: pagePlus };
   const routes={home:'inicio',plan:'plano',cycles:'ciclos',subjects:'materias',ind:'analise',timer:'foco',qs:'questoes',sim:'simulados',red:'redacao',cards:'cards',mat:'materiais',plus:'metas'};
   function routePage(){return Object.keys(routes).find(k=>'#/'+routes[k]===location.hash);}
   function routeChanged(){
@@ -581,32 +564,22 @@
     if(!Object.hasOwn(routes,S.ui.page)) S.ui.page='home';
     const url='#/'+routes[S.ui.page];
     if(location.hash!==url) history.pushState(null,'',url);
-    document.title=PAGES.find(p=>p[0]===S.ui.page)[1]+' · ESTUDOS';
+    document.title=PAGES.find(p=>p[0]===S.ui.page)[1]+' · ASTRA';
     var keep = [].map.call(document.querySelectorAll('#page [data-keep]'), function (e) { return e.scrollLeft; });
     var short = { home: 'Início', plan: 'Plano', cycles: 'Ciclos', subjects: 'Matérias', stats: 'Números', time: 'Tempo', timer: 'Foco', qs: 'Questões', cards: 'Cards', ind: 'Análise', mat: 'Materiais', sim: 'Simulados', red: 'Redação', plus: 'Metas' };
-    $('#nav').innerHTML = '<div class="grp">Geral</div>' + PAGES.map(function (p) { return '<a href="#/' + routes[p[0]] + '" ' + (S.ui.page===p[0]?'aria-current="page" ':'') + 'class="' + (S.ui.page === p[0] ? 'on' : '') + '" data-a="nav" data-p="' + p[0] + '">' + ico(p[2]) + (COMPACT ? short[p[0]] : p[1]) + '</a>'; }).join('');
+    $('#nav').innerHTML = PAGES.map(function (p) { return '<a href="#/' + routes[p[0]] + '" ' + (S.ui.page===p[0]?'aria-current="page" ':'') + 'class="' + (S.ui.page === p[0] ? 'on' : '') + '" data-a="nav" data-p="' + p[0] + '">' + ico(p[2]) + (COMPACT ? short[p[0]] : p[1]) + '</a>'; }).join('');
     var hs = document.querySelector('#page .hmscroll'), hsl = hs ? hs.scrollLeft : null;
     if(document.documentElement.dataset.screen!==S.ui.page)document.documentElement.dataset.screen=S.ui.page;
     document.documentElement.classList.toggle('hn-home',S.ui.page==='home');
-    $('#page').innerHTML = FN[S.ui.page](); updateBadge(); fcPost(hsl); animPage();
-    [].forEach.call(document.querySelectorAll('#page [data-keep]'), function (e, i) { if (keep[i]) e.scrollLeft = keep[i]; });
-    updateTop(); tick(true); if (window.__tui) window.__tui(); if (window.__lazy) window.__lazy();
-  }
-
-  var lastC = [];
-  function tick(force) {
-    var d = new Date(), s = pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
-    for (var i = 0; i < 6; i++) {
-      var el = document.getElementById('c' + i);
-      if (el && (force || lastC[i] !== s[i])) { el.textContent = s[i];  }
+    if (S.ui.page === 'home') {
+      plusSync();
+      FN.home();
+    } else {
+      $('#page').innerHTML = FN[S.ui.page]();
     }
-    lastC = s.split('');
-    var nd = Math.max(0, Math.ceil(dayDiff(S.exam, today()))), ds = String(Math.min(nd, 999)).padStart(3, '0');
-    for (var j = 0; j < 3; j++) { var de = document.getElementById('d' + j); if (de) de.textContent = ds[j]; }
-    var cw = document.getElementById('cdword'); if (cw) cw.textContent = nd === 1 ? 'dia' : 'dias';
-    var dl = document.getElementById('dateline');
-    if (dl) dl.textContent = DOW[(d.getDay() + 6) % 7] + ', ' + d.getDate() + ' de ' + MONTHS[d.getMonth()] + ' de ' + d.getFullYear();
-    if (s.slice(2) === '0000' || force) updateTop();
+    updateBadge(); fcPost(hsl); animPage();
+    [].forEach.call(document.querySelectorAll('#page [data-keep]'), function (e, i) { if (keep[i]) e.scrollLeft = keep[i]; });
+    updateTop(); if (window.__tui) window.__tui(); if (window.__lazy) window.__lazy();
   }
 
   /* ---------- modais ---------- */
@@ -652,7 +625,7 @@
     if (!title) { err.textContent = 'Informe o nome do tópico.'; return; }
     if (!date) { err.textContent = 'Escolha o dia.'; return; }
     var w = weekOf(date);
-    if (w < 0 || w >= P.WEEKS) { err.textContent = 'O dia precisa estar entre 02/11/2026 e 28/02/2027.'; return; }
+    if (w < 0 || w >= P.WEEKS) { err.textContent = 'Escolha um dia entre '+dmy(P.START)+' e '+dmy(P.addDays(P.START,P.WEEKS*7-1))+'.'; return; }
     if (id) {
       var c = S.cards.filter(function (x) { return x.id === id; })[0];
       var t0 = c.topicId; c.title = title; c.imp = imp; c.min = min; c.status = status; c.mode = mode;
@@ -736,15 +709,20 @@
     else if (a === 'zip-out') downloadZip(t);
     else if (a === 'file-in') $('#importfile').click();
     else if (a === 'recover') readRecovery(t.dataset.key);
-    else if (a === 'reset') openModal('<h3>Restaurar plano original?</h3><p>Os tópicos voltam ao planejamento inicial (status e edições do plano serão perdidos). Seus registros de tempo e questões são mantidos.</p><div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn danger" data-a="doReset">Restaurar</button></div>');
+    else if (a === 'reset') openModal('<h3>Restaurar modelo PM-PE / CBM-PE?</h3><p>Os tópicos voltam ao planejamento inicial (status e edições do plano serão perdidos). Seus registros de tempo e questões são mantidos.</p><div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn danger" data-a="doReset">Restaurar</button></div>');
     else if (a === 'doResched') { resched(); }
-    else if (a === 'doReset') { fresh(true); S.ui.page = 'plan'; closeModal(); save(); render(); }
+    else if (a === 'doReset') { delete PL().planStart; P.START=originalStart; P.WEEKS=originalWeeks; fresh(true); S.ui.page = 'plan'; closeModal(); save(); render(); }
   });
   document.addEventListener('change', function (e) {
     var t = e.target, c = t.dataset && t.dataset.c; if (!c) return;
     if (c === 'status' || c === 'mode') {
       var card = S.cards.filter(function (x) { return x.id === t.dataset.id; })[0];
-      if (card) { card[c] = t.value; save(); render(); }
+      if (card) {
+        const previous = card.status;
+        const completed = t.matches('.vn-stub input[type=checkbox][data-c=status]:checked') && previous !== 'done';
+        card[c] = t.value; save(); render();
+        if (completed) offerUndo(card, previous);
+      }
     } else if (c === 'day') {
       var mc = S.cards.filter(function (x) { return x.id === t.dataset.id; })[0];
       if (mc && mc.date !== t.value) { mc.date = t.value; var ol = cardsOfDate(t.value).filter(function (x) { return x.id !== mc.id; }); mc.order = ol.length ? ol[ol.length - 1].order + 1 : 0; save(); render(); }
@@ -761,7 +739,7 @@
     var t = e.target;
     if (t.dataset && t.dataset.m === 'time' && t.value) { var m = parseTime(t.value); if (m != null) t.value = fmt(m); }
   });
-  $('#examdate').addEventListener('change', function (e) { if (e.target.value) { S.exam = e.target.value; save(); render(); } });
+  $('#examdate').addEventListener('change', function (e) { if (e.target.value) { S.exam = e.target.value; calendarBounds(); save(); render(); } });
   function validateBackup(data) {
     const object = x => x && typeof x === 'object' && !Array.isArray(x);
     const text = x => typeof x === 'string' && x.trim().length > 0;
@@ -779,6 +757,7 @@
     if(data.seq!=null) check(Number.isSafeInteger(data.seq));
     for(const key of ['red','sim','workflow','knowledge','foco']) if(data[key]!=null) check(object(data[key]));
     if(data.plus!=null) check(object(data.plus));
+    if(data.plus?.planStart!=null)check(date(data.plus.planStart));
     if(data.plus?.daysOff!=null) check(object(data.plus.daysOff)&&Object.entries(data.plus.daysOff).every(([day,v])=>date(day)&&v===true));
     if(data.ui?.page) check(Object.hasOwn(FN,data.ui.page));
     const topics = new Set(), cards = new Set();
@@ -1057,6 +1036,31 @@
     SESS().push({ id: uid('s'), t0: o.t0, t1: o.t1, date: dayStr(o.t0), subj: o.subj, topic: o.topic || '', kind: o.kind, plan: o.plan || 0, sec: Math.round(o.sec), done: !!o.done });
     if (S.sess.length > 3000) S.sess.splice(0, S.sess.length - 3000);
   }
+  function offerUndo(card, previous) {
+    const notice = document.createElement('div');
+    notice.className = 'topic-undo';
+    notice.setAttribute('role','status');
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.textContent = 'Desfazer';
+    undo.setAttribute('aria-label','Desfazer conclusão de ' + card.title);
+    notice.append('Tópico concluído.', undo);
+    let stack = $('#topic-notices');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'topic-notices';
+      document.body.appendChild(stack);
+    }
+    stack.appendChild(notice);
+    const expiry = setTimeout(() => notice.remove(), 5000);
+    undo.onclick = () => {
+      clearTimeout(expiry);
+      notice.remove();
+      if (!S.cards.includes(card) || card.status !== 'done') return;
+      card.status = previous;
+      save(); render();
+    };
+  }
   function toast(msg) {
     var e = $('#fo-toast'); if (!e) { e = document.createElement('div'); e.id = 'fo-toast'; e.setAttribute('role', 'status'); e.setAttribute('aria-live', 'polite'); document.body.appendChild(e); }
     e.textContent = msg; e.className = 'on'; clearTimeout(TOASTT); TOASTT = setTimeout(function () { e.className = ''; }, 6000);
@@ -1135,6 +1139,7 @@
     if (m.active) {
       var p = m.pomo, isPomo = m.mode === 'pomo' && p, ph = isPomo ? p.phase : 'focus';
       var main = ph === 'break' || ph === 'ready' ? '<button class="btn" data-t="nextfocus">' + (ph === 'break' ? 'Pular pausa e focar' : 'Iniciar próximo foco') + '</button>' : '<button class="btn ghost" data-t="' + (m.running ? 'pause' : 'resume') + '">' + (m.running ? 'Pausar' : 'Retomar') + '</button>';
+      if(m.radar?.ground)main='<span>Em escala</span>';
       ctl = '<div class="panel w zcard"><div class="cdl" id="z-phase">' + esc(phaseLabel()) + ' · ' + esc(sj(m.subj).short) + '</div><div class="zbig" id="z-psess">00:00:00</div>' +
         '<div class="bar fo-bar" style="max-width:360px;margin:6px auto 8px"><i id="z-pbar" style="width:0%"></i></div>' +
         (m.topic ? '<div class="muted" style="margin-bottom:10px">' + esc(m.topic) + '</div>' : '') +
@@ -1144,7 +1149,7 @@
         '<div style="grid-column:span 2"><label class="f">Conteúdo (opcional)</label><input class="inp" id="z-topic" list="tl" value="' + esc(m.topic) + '" placeholder="Ex.: Pontuação"><datalist id="tl">' + topicOptions(m.subj) + '</datalist></div></div>' +
         '<div class="ap-seg fo-modeseg" role="radiogroup" aria-label="Tipo de sessão" style="margin-top:12px"><button type="button" role="radio" aria-checked="' + (f.mode === 'free') + '" class="' + (f.mode === 'free' ? 'on' : '') + '" data-t="mode" data-v="free">Livre</button><button type="button" role="radio" aria-checked="' + (f.mode === 'pomo') + '" class="' + (f.mode === 'pomo' ? 'on' : '') + '" data-t="mode" data-v="pomo">Pomodoro</button></div>' +
         (f.mode === 'pomo' ? '<p class="muted" style="font-size:12.5px;margin:8px 0 0">' + pomoSummary(f.pomo) + '. Ajuste em “Ajustes do foco”.</p>'
-          : '<div style="margin-top:10px;max-width:220px"><label class="f">Meta da sessão em minutos (opcional)</label><input class="inp" type="number" min="0" max="600" id="z-goal" value="' + (f.goal || '') + '" placeholder="Sem meta"></div>') +
+          : '<div style="margin-top:10px;max-width:220px"><label class="f">Meta da sessão em minutos (opcional)</label><input class="inp" type="number" min="0" max="600" id="z-goal" value="' + (f.goal || '') + '" placeholder="Sem meta"></div><label id="a-config" class="f" '+(f.goal>60?'':'hidden')+'>Escalas · minuto de foco e duração<input id="a-breaks" class="inp" value="'+(f.goal>60?Math.floor(f.goal/2)+':10':'')+'">Exemplo 40:10, 80:5. Deixe vazio para voar sem escalas.</label>') +
         '<div class="row" style="margin-top:12px"><button class="btn" data-t="start">' + oi('play') + ' Iniciar estudo</button></div></div>';
     }
     return '<h1>Cronômetro</h1>' + heroHTML() + '<div class="tiles" style="margin-top:0"><div class="tile t-blue"><div class="l">Hoje</div><div class="v" id="z-ptoday">' + hms(todaySec()) + '</div></div>' +
@@ -1192,11 +1197,13 @@
     var mood = m.running ? 'run' : 'rest', p = m.pomo, brk = m.mode === 'pomo' && p && p.phase !== 'focus';
     if(brk) mood='rest';
     var ph = brk ? (p.phase === 'ready' ? '<button class="btn" data-t="nextfocus">Iniciar próximo foco</button>' : '<button class="btn" data-t="nextfocus">Pular pausa</button>') : '<button class="btn" data-t="' + (m.running ? 'pause' : 'resume') + '">' + oi(m.running ? 'pause' : 'play') + (m.running ? ' Pausar' : ' Retomar') + '</button>';
+    if(m.radar?.ground)ph='<span>Retomada automática</span>';
     el.innerHTML = sceneHTML(envCur()) + '<div class="fo-top"><button class="fo-btn" data-t="min">' + oi('minimize-2') + ' Sair do imersivo</button><div class="fo-top-r">' + (document.fullscreenEnabled?'<button class="fo-btn" id="focus-screen">'+(document.fullscreenElement?'Sair da tela cheia':'Tela cheia')+'</button>':'') + '<button class="fo-btn" id="ws-focus-toggle" aria-pressed="'+!!f.minimal+'">'+(f.minimal?'Ilustrado':'Minimalista')+'</button><button class="fo-btn" data-t="envnext" title="Mudar o ambiente">' + oi('trees') + ' ' + esc(envInfo(envCur()).n) + '</button></div></div>' +
       '<div class="fo-main"><div class="fo-ringw"><div class="air-window" aria-hidden="true"><i></i><i></i></div><div class="fo-char" id="fo-char" data-mood="' + mood + '" data-st="' + stageOf(evoHours()) + '" data-v="' + f.variant + '" data-c="' + f.char + '">' + charHTML(mood) + '</div></div>' +
       '<div class="fo-phase" id="fo-phase">' + esc(phaseLabel()) + '</div><div class="fo-clock" id="fo-time" aria-live="off">00:00</div><div class="fo-progress" id="fo-progress" aria-hidden="true"><span id="fo-progress-fill"></span></div><div class="fo-sub" id="fo-sub"></div>' + (m.topic ? '<div class="fo-topic">' + esc(sj(m.subj).short) + ' · ' + esc(m.topic) + '</div>' : '<div class="fo-topic">' + esc(sj(m.subj).name) + '</div>') +
       '<div class="fo-ctl">' + ph + '<button class="btn ghost" data-t="stop">Encerrar</button>' + (m.running ? '<button class="btn ghost" data-t="stopat">Parei antes</button>' : '') + '</div>' +
       '</div>';
+    if(m.radar)AstraRadar.mount(el,m);
     timerUI(true);
     setTimeout(function () { var b = el.querySelector('[data-t="min"]'); if (b && !el.contains(document.activeElement)) b.focus(); }, 30);
   }
@@ -1215,14 +1222,37 @@
     else if (m.running && sessSec() >= 5400) sub += ' · que tal uma pausa?';
     set('fo-sub', m.active ? sub : '');
     ['fo-char', 'fo-hchar'].forEach(function (id) { var e = document.getElementById(id); if (!e) return; var mood = m.active ? (m.running && !(isPomo && m.pomo.phase !== 'focus') ? 'run' : 'rest') : 'idle'; if(e.dataset.mood!==mood){e.dataset.mood=mood;window.dispatchEvent(new Event('study-stage'));} });
-    if (m.active) { var tt = (isPomo ? mmss(ds) : hms(sessSec())) + ' · ESTUDOS'; if (document.title !== tt) document.title = tt; } else { var title=PAGES.find(p=>p[0]===S.ui.page)[1]+' · ESTUDOS'; if(document.title!==title) document.title=title; }
+    if(m.active&&m.radar)AstraRadar.draw(m,n,sessSec()*1000,set,hms);
+    if (m.active) { var tt = (isPomo ? mmss(ds) : hms(sessSec())) + ' · ASTRA'; if (document.title !== tt) document.title = tt; } else { var title=PAGES.find(p=>p[0]===S.ui.page)[1]+' · ASTRA'; if(document.title!==title) document.title=title; }
   }
   window.__tui = timerUI;
+  function advanceRadar(now){
+    const m=T(),r=m.radar;if(!m.active||!r)return false;
+    const before=r.ground;
+    const end=AstraRadar.advance(m,now,pauseAt);
+    if(end){
+      const route=$('#a-solid');
+      if(route){
+        const dest=route.getPointAtLength(route.getTotalLength());
+        route.setAttribute('stroke-dasharray','1 0');
+        $('#a-air').setAttribute('transform','translate('+dest.x+' '+dest.y+')');
+      }
+      const landed=route?route.parentElement.outerHTML:'';
+      finishSession(end);
+      const duration=hms(m.sess/1000),count=r.index;
+      m.active=m.open=false;m.sess=0;m.radar=null;unlock();save();render();renderFocus();
+      openModal('<div class="a-ticket">ASTRA · CARTÃO DE EMBARQUE'+(landed?'<div class="a-route">'+landed+'</div>':'<i>✈</i>')+'<b>Pouso concluído</b>'+esc(sj(m.subj).name)+' · '+duration+' de foco<br>'+count+' escala(s) · Chegada '+new Date(end).toLocaleTimeString('pt-BR')+'</div><div class="mact"><button class="btn" data-a="closeModal">Concluir</button></div>');
+      return true;
+    }
+    if(before!==r.ground){save();render();renderFocus();}
+    return false;
+  }
   function timerTick() {
+    if(advanceRadar(Date.now()))return;
     var m = T(), n = Date.now();
     if (m.running) { m.seen = n; if (++beat % 10 === 0) save(); }
     if (!GAP && pomoStep(n)) { save(); render(); renderFocus(); return; }
-    timerUI(false);
+    if(!document.hidden)timerUI(false);
   }
   function askGap() {
     var m = T(), d = new Date(m.seen); GAP = true;
@@ -1231,19 +1261,21 @@
   }
   function timerInit() {
     var m = T();
-    if (m.running && Date.now() - (m.seen || m.start) > 600000) askGap(); else pomoStep(Date.now());
+    if(m.radar){if(advanceRadar(Date.now()))return;}
+    else if (m.running && Date.now() - (m.seen || m.start) > 600000) askGap(); else pomoStep(Date.now());
     renderFocus(); if (m.running && m.open) lock();
   }
   document.addEventListener('visibilitychange', function () {
     var m = T();
     if (document.hidden) { if (m.running) { m.seen = Date.now(); save(); } }
-    else { if (!GAP && pomoStep(Date.now())) { save(); render(); renderFocus(); } else timerUI(true); if (m.running && m.open) lock(); }
+    else { if(advanceRadar(Date.now()))return; if (!GAP && pomoStep(Date.now())) { save(); render(); renderFocus(); } else timerUI(true); if (m.running && m.open) lock(); }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var m = T(); if (m.active && m.open && !APOPEN && !$('#modal.open')) { m.open = false; save(); renderFocus(); } } });
   document.addEventListener('input', function (e) {
     var t = e.target, id = t && t.id, f;
     if (id === 'z-topic') { T().topic = t.value; return; }
-    if (id === 'z-goal') { FO().goal = clampN(t.value, 0, 600, 0); return; }
+    if (id === 'z-goal') { FO().goal = clampN(t.value, 0, 600, 0);
+      $('#a-config').hidden=FO().goal<=60;$('#a-breaks').value=FO().goal>60?Math.floor(FO().goal/2)+':10':'';return; }
     if (/^po-(focus|short|long|every)$/.test(id)) { f = FO(); var k = id.slice(3), lim = { focus: [1, 180], short: [1, 60], long: [1, 90], every: [2, 8] }[k]; f.pomo[k] = clampN(t.value, lim[0], lim[1], FOCO_DEF.pomo[k]); save(); return; }
   });
   document.addEventListener('change', function (e) {
@@ -1257,9 +1289,15 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-t]'); if (!b) return;
     var k = b.dataset.t, m = T(), n = Date.now(), f = FO();
+    if(m.radar&&advanceRadar(n))return;
+    if(m.radar?.ground&&['pause','resume'].includes(k))return;
     function pause(at) { pauseAt(at || n); }
     if (k === 'start') {
       var sel = $('#z-subjsel'); if (!sel || m.active) return;
+      const goal=f.mode==='pomo'?0:clampN($('#z-goal')?.value??f.goal,0,600,0);
+      let stops;
+      try{stops=AstraRadar.stops(goal,$('#a-breaks')?.value??(Math.floor(goal/2)+':10'))}catch(err){toast(err.message);return;}
+      m.radar=goal?{index:0,ground:0,stops}:null;
       m.subj = sel.value; m.topic = ($('#z-topic') || { value: '' }).value.trim(); m.sess = 0; m.start = n; m.seen = n; m.running = true; m.active = true; m.open = f.autoOpen !== false; m.t0 = n;
       m.mode = f.mode === 'pomo' ? 'pomo' : 'free'; m.goal = m.mode === 'free' ? clampN(($('#z-goal') || { value: f.goal }).value, 0, 600, 0) : 0; f.goal = m.goal;
       if (m.mode === 'pomo') { m.pomo = { phase: 'focus', pbase: 0, n: 0, bstart: n, kind: 'short', bAt: 0, bLen: 0, cfg: JSON.parse(JSON.stringify(f.pomo)) }; } else m.pomo = null;
@@ -1296,7 +1334,7 @@
         if (ts < m.start - 60000) { $('#f-err').textContent = 'Esse horário é anterior ao início deste trecho.'; return; }
         endAt = Math.min(Math.max(ts, m.start), n);
       }
-      finishSession(endAt); var s = m.sess / 1000, nm = sj(m.subj).name; m.active = false; m.open = false; m.sess = 0; m.pomo = null; unlock();
+      finishSession(endAt); var s = m.sess / 1000, nm = sj(m.subj).name; m.active = false; m.open = false; m.sess = 0; m.pomo = null; m.radar=null; unlock();
       save(); render(); renderFocus();
       var followUp = sessionLink(m);
       openModal('<h3>Sessão salva ✓</h3>'+ '<div class="ec-celebrate">'+charHTML()+'</div>' +'<p><b>' + hms(s) + '</b> de ' + esc(nm) + ' foram registrados. Para anotar questões e erros, edite o registro na aba “Registros”.</p><div class="mact">' + followUp + '<button class="btn ghost" data-a="closeModal">Ok</button></div>');
@@ -1595,7 +1633,7 @@
   }
   /* ----- backup ----- */
   var BKSUP = typeof window.showSaveFilePicker === 'function';
-  function idb(mode, fn) { return new Promise(function (res, rej) { var o = indexedDB.open('estudos_bk', 1); o.onupgradeneeded = function () { o.result.createObjectStore('h'); }; o.onerror = function () { rej(o.error); }; o.onsuccess = function () { var tx = o.result.transaction('h', mode), r = fn(tx.objectStore('h')); tx.oncomplete = function () { res(r && r.result); }; tx.onerror = function () { rej(tx.error); }; }; }); }
+  function idb(mode, fn) { return new Promise(function (res, rej) { var o = indexedDB.open(window.StudyProfiles.key('estudos_bk'), 1); o.onupgradeneeded = function () { o.result.createObjectStore('h'); }; o.onerror = function () { rej(o.error); }; o.onsuccess = function () { var tx = o.result.transaction('h', mode), r = fn(tx.objectStore('h')); tx.oncomplete = function () { res(r && r.result); }; tx.onerror = function () { rej(tx.error); }; }; }); }
   var BKNEED = false;
   function bkWrite(h) {
     return h.createWritable().then(function (w) { return w.write(JSON.stringify(S, null, 1)).then(function () { return w.close(); }); }).then(function () { var b = PL().bk; b.last = b.lastAuto = Date.now(); save(); BKNEED = false; });
@@ -1619,11 +1657,6 @@
     var body = T.plus === 'knowledge' ? knowledgePage() : T.plus === 'fluxo' ? workflowPage() : T.plus === 'hoje' ? adaptiveToday() + bkBanner() + (isRest(today())?'':finalBlock()+fcBlock()+rvBlock()) : T.plus === 'meta' ? goalHTML() : T.plus === 'proj' ? projBlock() : T.plus === 'edital' ? edital() : T.plus === 'sim' ? provaPage() : T.plus === 'erros' ? practiceBlock() + errBlock() : T.plus === 'fis' ? fisPage() : T.plus === 'hor' ? horPage() : bkBlock() + ntBlock();
     return '<h1>Metas e revisão</h1>' + segHTML('plus', [['hoje', 'Hoje'], ['fluxo', 'Fluxo de estudo'], ['knowledge', 'Conhecimento'], ['meta', 'Metas'], ['proj', 'Projeção'], ['edital', 'Edital'], ['sim', 'Prova'], ['erros', 'Erros'], ['fis', 'Físico'], ['hor', 'Horários'], ['bkp', 'Backup']]) + body;
   }
-  window.__plusHome = function () {
-    plusSync(); var d = rvDue(), g = PL().goal, a = agg(logsIn(weekStart(), today()));
-    var mini = '<div class="panel w"><div class="row" style="justify-content:space-between"><b>Meta da semana</b><span class="muted">' + (a.min / 60).toFixed(1).replace('.', ',') + ' de ' + g.h + ' h · ' + a.q + ' de ' + g.q + ' questões</span></div><div class="bar fo-bar"><i style="width:' + Math.min(100, Math.round(a.min / 60 / g.h * 100)) + '%"></i></div></div>';
-    return finalBlock() + bkBanner() + fcBlock() + adaptiveToday() + (d.length ? '<div class="panel w"><h3 style="margin:0 0 10px">Revisões de hoje <span class="muted" style="font-weight:500;font-size:13px">· ' + d.length + '</span></h3>' + d.slice(0, 5).map(rvRow).join('') + (d.length > 5 ? '<button class="btn sm ghost" data-a="nav" data-p="plus">Ver todas (' + d.length + ')</button>' : '') + '</div>' : '') + mini + '<div style="height:14px"></div>';
-  };
   window.__plus = plusSync;
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-x]'); if (!b) return;
@@ -1641,7 +1674,7 @@
     }
     else if (x === 'errdel') { p.errs = p.errs.filter(function (y) { return y.id !== id; }); p.rv = p.rv.filter(function (r) { return r.ref !== id; }); save(); render(); }
     else if (x === 'bkchoose') {
-      window.showSaveFilePicker({ suggestedName: 'estudos-backup.json', types: [{ description: 'Backup ESTUDOS', accept: { 'application/json': ['.json'] } }] }).then(function (h) {
+      window.showSaveFilePicker({ suggestedName: 'estudos-backup.json', types: [{ description: 'Backup ASTRA', accept: { 'application/json': ['.json'] } }] }).then(function (h) {
         return idb('readwrite', function (s) { return s.put(h, 'file'); }).then(function () { p.bk.auto = true; return bkWrite(h); });
       }).then(function () { render(); toast('Backup automático ativado.'); }).catch(function () {});
     }
@@ -1793,7 +1826,7 @@
   function ntCheck() {
     var n = (S && S.plus && S.plus.nt); if (!n || !n.on || !ntSupported() || Notification.permission !== 'granted') return;
     var d = new Date(), hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
-    if (hm >= n.time && n.last !== today()) { n.last = today(); save(); ntSend('ESTUDOS', ntMsg()); }
+    if (hm >= n.time && n.last !== today()) { n.last = today(); save(); ntSend('ASTRA', ntMsg()); }
   }
   setInterval(ntCheck, 60000); setTimeout(ntCheck, 4000);
   /* ----- estatísticas para conquistas ----- */
@@ -1828,7 +1861,7 @@
     else if (x === 'pvclose') { PV().view = null; render(); }
     else if (x === 'fisadd') { var val = parseFloat($('#pf-v').value); if (isNaN(val)) { toast('Informe o resultado.'); return; } FIS().recs.push({ id: uid('f'), date: today(), key: $('#pf-k').value, val: val }); save(); render(); toast('Marca salva.'); }
     else if (x === 'fistest') { var nm = $('#pf-n').value.trim(); if (!nm) return; var f = FIS(); f.tests.push({ k: uid('k'), n: nm, u: $('#pf-u').value.trim() || 'un', low: $('#pf-l').checked ? 1 : 0 }); save(); render(); }
-    else if (x === 'nttest') { if (!ntSupported()) return; Notification.requestPermission().then(function (r) { if (r === 'granted') ntSend('ESTUDOS', ntMsg()); render(); }); }
+    else if (x === 'nttest') { if (!ntSupported()) return; Notification.requestPermission().then(function (r) { if (r === 'granted') ntSend('ASTRA', ntMsg()); render(); }); }
   });
   document.addEventListener('change', function (e) {
     var b = e.target.closest && e.target.closest('[data-xc]'); if (!b) return; var k = b.dataset.xc, p = PL();
@@ -1861,7 +1894,7 @@
   function kv(op, key, val) {
     return new Promise(function (ok) {
       try {
-        var r = indexedDB.open('estudos_q', 1); r.onblocked = function () { ok(null); }; setTimeout(function () { ok(null); }, 5000); r.onupgradeneeded = function () { r.result.createObjectStore('k'); }; r.onerror = function () { ok(null); };
+        var r = indexedDB.open(window.StudyProfiles.key('estudos_q'), 1); r.onblocked = function () { ok(null); }; setTimeout(function () { ok(null); }, 5000); r.onupgradeneeded = function () { r.result.createObjectStore('k'); }; r.onerror = function () { ok(null); };
         r.onsuccess = function () { var s = r.result.transaction('k', op === 'set' ? 'readwrite' : 'readonly').objectStore('k'), q = op === 'set' ? s.put(val, key) : s.get(key); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; };
       } catch (e) { ok(null); }
     });
@@ -2442,7 +2475,10 @@
   function calm() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (LOOK() && LOOK().motion === 'reduced') || document.documentElement.getAttribute('data-motion') === 'reduced'; }
   function setTop() { var b = $('#themebtn'); if (!b) return; var dk = document.documentElement.getAttribute('data-theme') === 'dark'; b.innerHTML = oi(dk ? 'air-sun' : 'air-moon') + (COMPACT ? '' : (dk ? ' Modo claro' : ' Modo noturno')); b.setAttribute('aria-label', dk ? 'Mudar para o modo claro' : 'Mudar para o modo escuro'); }
   $('#settings').addEventListener('click',function(){
-    openModal('<h3>Configurações</h3><div class="air-config"><label><input id="air-motion" type="checkbox" '+(S.look.motion==='reduced'?'checked':'')+'> Reduzir movimento</label><button class="btn ghost" data-pf="open">Editar perfil</button><button class="btn ghost" data-a="export">Exportar dados</button><button class="btn ghost" data-a="import">Importar dados</button><button class="btn ghost" data-a="reset">Restaurar plano</button></div><div class="mact"><button class="btn" data-a="closeModal">Fechar</button></div>');
+    openModal('<h3>Configurações</h3><div class="air-config"><label><input id="air-motion" type="checkbox" '+(S.look.motion==='reduced'?'checked':'')+'> Reduzir movimento</label><button class="btn ghost" id="my-account">'+(window.StudyProfiles.owner?'Minha conta':'Minha conta · Visitante')+'</button><button class="btn ghost" id="my-plans">Planos · Gratuito e Pro</button><button class="btn ghost" id="edit-start">Perfil e metas</button><button class="btn ghost" data-pf="open">Editar perfil</button><button class="btn ghost" data-a="export">Exportar dados</button><button class="btn ghost" data-a="import">Importar dados</button><button class="btn ghost" data-a="reset">Restaurar plano</button></div><div class="mact"><button class="btn" data-a="closeModal">Fechar</button></div>');
+    $('#my-plans').onclick=()=>{closeModal();StudyPlans.open(()=>S,today(),P.addDays);};
+    $('#my-account').onclick=()=>{closeModal();window.EstudosCloud.account();};
+    $('#edit-start').onclick=()=>{closeModal();startPreferences(false);};
     $('#air-motion').onchange=function(){S.look.motion=this.checked?'reduced':'auto';applyLook();save()};
   });
   $('#themebtn').addEventListener('click', function () {
@@ -2592,7 +2628,7 @@
   /* ---------- mídia (imagens/áudio dos .apkg) em IndexedDB ---------- */
   function fcIdb() {
     return FCDB || (FCDB = new Promise(function (res, rej) {
-      var r = indexedDB.open('estudos_fc_media', 1);
+      var r = indexedDB.open(window.StudyProfiles.key('estudos_fc_media'), 1);
       r.onupgradeneeded = function () { r.result.createObjectStore('m'); };
       r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
     }));
@@ -3062,13 +3098,6 @@
     var key = (PROF().photo ? PROF().photo.length : 0) + '|' + (S.name || '');
     if (a.dataset.k !== key) { a.innerHTML = avHTML(); a.dataset.k = key; }
   }
-  function profileHTML() {
-    var p = PROF();
-    return '<div class="panel w profile"><div class="pfrow"><button class="pfav" data-pf="open" aria-label="Editar perfil">' + avHTML() + '</button><div class="pfinfo"><b class="disp">' + esc(S.name || 'Estudante') + '</b>' +
-      (p.goal ? '<div class="pfgoal"><span class="muted">Objetivo:</span> ' + esc(p.goal) + '</div>' : '') +
-      (p.bio ? '<p class="pfbio">' + esc(p.bio).replace(/\n/g, '<br>') + '</p>' : '<p class="muted pfbio">Conte seu objetivo e um pouco sobre você em “Editar perfil”.</p>') +
-      '</div></div><div class="row" style="margin-top:10px"><button class="btn sm ghost" data-pf="open">Editar perfil</button></div></div>';
-  }
   function profileForm() {
     var p = PROF(); PFPH = null;
     openModal('<h3>Meu perfil</h3><div class="pfedit"><div class="pfph" id="pf-prev">' + avHTML() + '</div><div class="row"><label class="btn sm ghost pflab">Escolher foto<input type="file" id="pf-file" accept="image/*" hidden></label><button class="btn sm ghost" data-pf="rm">Remover foto</button></div></div>' +
@@ -3102,43 +3131,6 @@
     }
   });
 
-  /* ---------- frases motivacionais (rodízio) ---------- */
-  var QUOTES = [
-    ['É justo que muito custe, aquilo que muito vale', 'Santa Rita de Cássia'],
-    ['A educação é a arma mais poderosa que você pode usar para mudar o mundo', 'Nelson Mandela'],
-    ['Tudo parece impossível até que seja feito', 'Nelson Mandela'],
-    ['Somos o que repetidamente fazemos. A excelência, portanto, não é um ato, mas um hábito', 'Will Durant'],
-    ['Não é porque as coisas são difíceis que não ousamos; é porque não ousamos que elas são difíceis', 'Sêneca'],
-    ['Vencer a si mesmo é a maior de todas as vitórias', 'Platão'],
-    ['O segredo para progredir é começar', 'Mark Twain'],
-    ['Educação não transforma o mundo. Educação muda as pessoas. Pessoas transformam o mundo', 'Paulo Freire'],
-    ['O sucesso é a soma de pequenos esforços repetidos dia após dia', 'Robert Collier'],
-    ['Aprender é a única coisa de que a mente nunca se cansa', 'Leonardo da Vinci'],
-    ['Água mole em pedra dura, tanto bate até que fura', 'Provérbio popular'],
-    ['De grão em grão, a galinha enche o papo', 'Provérbio popular'],
-    ['Quem tem um porquê para viver suporta quase qualquer como', 'Friedrich Nietzsche'],
-    ['A disciplina é a ponte entre metas e realizações', 'Jim Rohn'],
-    ['Fracassar é apenas a oportunidade de começar de novo, com mais inteligência', 'Henry Ford'],
-    ['O que sabemos é uma gota; o que ignoramos é um oceano', 'Isaac Newton'],
-    ['A coragem não é a ausência do medo, mas a vitória sobre ele', 'Nelson Mandela'],
-    ['A persistência é o caminho do êxito', 'Charles Chaplin']
-  ];
-  var QI = Math.floor(Math.random() * QUOTES.length);
-  function quoteHTML() {
-    var q = QUOTES[QI % QUOTES.length];
-    return '<figure class="quote" id="quote" title="Toque para trocar a frase"><blockquote class="q" style="margin:0">' + esc(q[0]) + '</blockquote><div class="rule"></div><figcaption class="by">' + esc(q[1]) + '</figcaption></figure>';
-  }
-  function nextQuote() {
-    var f = document.getElementById('quote'); if (!f || !S || S.ui.page !== 'home' || f.classList.contains('qout')) return;
-    QI = (QI + 1) % QUOTES.length; f.classList.add('qout');
-    setTimeout(function () {
-      var g = document.getElementById('quote'); if (!g) return; var q = QUOTES[QI];
-      g.querySelector('.q').textContent = q[0]; g.querySelector('.by').textContent = q[1]; g.classList.remove('qout');
-    }, 480);
-  }
-
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#quote')) nextQuote(); });
-
   /* ---------- animações (estilo macOS) ---------- */
   function animPage() {
     var pg = $('#page'), T = TABS(), p = S.ui.page;
@@ -3146,6 +3138,16 @@
     if (key !== LASTKEY) {
       var order = PAGES.map(function (x) { return x[0]; }), a = order.indexOf(LASTKEY ? LASTKEY.split('|')[0] : ''), b = order.indexOf(p);
       pg.style.setProperty('--dx', (a < 0 || a === b ? 0 : (b > a ? 28 : -28)) + 'px');
+      if (animPage.fade) animPage.fade.cancel();
+      if (LASTKEY && !calm() && !document.documentElement.dataset.zip) {
+        var motion = getComputedStyle(document.documentElement);
+        animPage.fade = pg.animate([{opacity:.86},{opacity:1}], {
+          duration:parseFloat(motion.getPropertyValue('--motion-medium')) || 240,
+          easing:motion.getPropertyValue('--motion-in').trim() || 'ease-out'
+        });
+        // Não enfileirar a entrada quando várias telas são montadas no mesmo quadro.
+        if (document.timeline.currentTime != null) animPage.fade.startTime = document.timeline.currentTime;
+      }
       pg.classList.add('pg-in');
       clearTimeout(PGT); PGT = setTimeout(function () { pg.classList.remove('pg-in'); }, 1100);
       var nv = $('#nav'); nv.classList.add('pgchg'); clearTimeout(animPage.n); animPage.n = setTimeout(function () { nv.classList.remove('pgchg'); }, 500);
@@ -3155,7 +3157,7 @@
   }
   function themeFx(apply) {
     if (calm()) { apply(); return; }
-    if (document.startViewTransition) { document.startViewTransition(apply); return; }
+    if (window.astraZip) return window.astraZip(apply);
     var h = document.documentElement; h.classList.add('tt'); clearTimeout(themeFx.t); themeFx.t = setTimeout(function () { h.classList.remove('tt'); }, 600);
     apply();
   }
@@ -3960,7 +3962,7 @@ var aviation={"home":"M3 20h18M6 17l6-14 6 14-6-4zM12 17v3","plan":"M3 5h18v14H3
      TEMA ÓRBITA: barra lateral, cabeçalho, painel direito e movimento.
      Só roda quando o tema está ativo; nos outros, tudo volta ao original.
      ===================================================================== */
-  var ORB = { y: null, t0: null, html: '', on: false };
+  var ORB = { t0: null, html: '', on: false };
   var ORBITA_SUBTITLES = {
     home: 'Seu dia de estudo em um só lugar.', plan: 'Organize os tópicos da semana.', cycles: 'Acompanhe o rodízio de disciplinas.',
     subjects: 'Assuntos, incidência e progresso por matéria.', ind: 'Evolução de horas, acertos e notas.', timer: 'Cronometre e registre suas sessões.',
@@ -3973,12 +3975,36 @@ var ONAV={};PAGES.forEach(function(p){ONAV[p[0]]='air-'+p[0]});
   function oCalm() { return calm(); }
 
   function oBuild() {
-if($('#orb-sys'))return;
+    if ($('#orb-sys')) return;
     var sys = document.createElement('div'); sys.id = 'orb-sys';
-    sys.innerHTML = '<p>Configurações</p>' + [['a', 'export', 'download', 'Exportar dados'], ['a', 'import', 'upload', 'Importar dados'], ['a', 'reset', 'rotate-ccw', 'Restaurar plano']].map(function (x) {
-      return '<a tabindex="0" role="button" ' + (x[0] === 'a' ? 'data-a="' : 'data-orb="') + x[1] + '" title="' + x[3] + '" aria-label="' + x[3] + '">' + oi(x[2]) + x[3] + '</a>';
+    sys.innerHTML = [['a', 'export', 'download', 'Exportar dados'], ['a', 'import', 'upload', 'Importar dados'], ['a', 'reset', 'rotate-ccw', 'Restaurar plano']].map(function (x) {
+      return '<a tabindex="0" role="button" ' + (x[0] === 'a' ? 'data-a="' : 'data-orb="') + x[1] + '" aria-label="' + x[3] + '">' + oi(x[2]) + x[3] + '</a>';
     }).join('');
-    $('.side').appendChild(sys);
+    const side = $('.side');
+    side.appendChild(sys);
+    const tip = document.createElement('div');
+    tip.id = 'nav-tip';
+    tip.hidden = true;
+    tip.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(tip);
+    function hideTip() { tip.hidden = true; }
+    function showTip(e) {
+      const link = e.target.closest('a[aria-label]');
+      if (!link || e.pointerType === 'touch') return;
+      tip.textContent = link.getAttribute('aria-label');
+      tip.hidden = false;
+      const r = link.getBoundingClientRect();
+      const mobile = window.innerWidth <= 760;
+      const x = mobile ? r.left : side.getBoundingClientRect().right + 6;
+      const y = mobile ? r.top - tip.offsetHeight - 8 : r.top + (r.height - tip.offsetHeight) / 2;
+      tip.style.left = Math.max(4, Math.min(x, innerWidth - tip.offsetWidth - 4)) + 'px';
+      tip.style.top = Math.max(4, Math.min(y, innerHeight - tip.offsetHeight - 4)) + 'px';
+    }
+    side.addEventListener('pointerover', showTip);
+    side.addEventListener('focusin', showTip);
+    for (const event of ['pointerout','focusout','click','scroll']) side.addEventListener(event, hideTip, true);
+    window.addEventListener('resize', hideTip);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
     var cr = document.createElement('nav'); cr.id = 'orb-crumb'; cr.setAttribute('aria-label', 'Você está em');
     $('.top').appendChild(cr);
     var rail = document.createElement('aside'); rail.id = 'orb-rail'; rail.setAttribute('aria-label', 'Resumo');
@@ -4027,7 +4053,7 @@ if($('#orb-sys'))return;
     var p = S.ui.page, T = TABS(), name = PAGES.filter(function (x) { return x[0] === p; })[0];
     name = name ? name[1] : '';
     var sub = OCRUMB[p] && OCRUMB[p][T[p]], sep = oi('chevron-right');
-    var html = '<button data-a="nav" data-p="home">ESTUDOS</button>' + (sub && sub!==name ? sep + '<b>' + sub + '</b>' : '');
+    var html = '<button data-a="nav" data-p="home">ASTRA</button>' + (sub && sub!==name ? sep + '<b>' + sub + '</b>' : '');
     var cr = $('#orb-crumb'); if (cr.innerHTML !== html) cr.innerHTML = html;
     var h = document.querySelector('#page h1');
     if (h && ORBITA_SUBTITLES[p] && !(h.nextElementSibling && h.nextElementSibling.className === 'orb-sub')) {
@@ -4039,26 +4065,20 @@ if($('#orb-sys'))return;
   function oNav(on) {
     [].forEach.call(document.querySelectorAll('#nav a[data-p]'), function (a) {
       var p = a.dataset.p, want = on ? 'o' : '';
-      a.title = (PAGES.filter(function (x) { return x[0] === p; })[0] || [0, ''])[1];
+      a.setAttribute('aria-label', (PAGES.filter(function (x) { return x[0] === p; })[0] || [0, ''])[1]);
       if ((a.dataset.ic || '') === want) return;
       var svg = a.querySelector('svg'), def = PAGES.filter(function (x) { return x[0] === p; })[0];
       if (svg && def) svg.outerHTML = on ? oi(ONAV[p]) : ico(def[2]);
       a.dataset.ic = want;
     });
-    var nv = $('#nav'), ind = nv.querySelector('.orb-ind');
-    if (!on) { if (ind) ind.remove(); ORB.y = null; return; }
-    var act = nv.querySelector('a.on'); if (!act) return;
-    if (!ind) { ind = document.createElement('i'); ind.className = 'orb-ind'; ind.style.transform = 'translateY(' + (ORB.y == null ? act.offsetTop : ORB.y) + 'px)'; nv.insertBefore(ind, nv.firstChild); }
-    ind.style.height = act.offsetHeight + 'px';
-    ORB.y = act.offsetTop;
-    requestAnimationFrame(function () { requestAnimationFrame(function () { ind.style.transform = 'translateY(' + ORB.y + 'px)'; }); });
   }
 
   function oPlaceRail() {
     var rail = $('#orb-rail'); if (!rail) return;
     var wide = window.innerWidth >= 1280, host = wide ? document.body : $('.main');
     if (rail.parentNode !== host) host.appendChild(rail);
-    rail.style.display = (ORB.on && window.innerWidth < 700 && S.ui.page !== 'home') ? 'none' : '';
+    const sys = $('#orb-sys'), footer = innerWidth <= 760 ? $('.main') : $('.side');
+    if (sys.parentNode !== footer || footer.lastElementChild !== sys) footer.appendChild(sys);
   }
 
   function orbit() {
@@ -4112,26 +4132,6 @@ oBuild();
   }
   function nextStep(id) {
     return WF.findIndex(function (_, i) { return stepsOf(id)[i] !== true; });
-  }
-  function resumeCard() {
-    var items = workflow();
-    var active = S.topics.filter(function (topic) {
-      var steps = stepsOf(topic.id);
-      return (steps.some(Boolean) || (items[topic.id] && items[topic.id].touched)) && nextStep(topic.id) >= 0;
-    }).sort(function (a, b) {
-      return (Number(items[b.id].touched) || 0) - (Number(items[a.id].touched) || 0);
-    });
-    var topic = active[0];
-    if (!topic) return '<section class="as-resume as-first"><div><p class="as-kicker">Fluxo de estudo</p><h2>O que você vai estudar?</h2></div><button class="btn" data-as-flow>Escolher conteúdo</button></section>';
-    var i = nextStep(topic.id), steps = stepsOf(topic.id);
-    var marks = WF.map(function (label, n) {
-      return '<i class="' + (steps[n] === true ? 'done' : n === i ? 'current' : '') + '" title="' + esc(label) + '"></i>';
-    }).join('');
-    return '<section class="as-resume"><div><p class="as-kicker">Retomar estudo · ' + esc(subjName(topic.subj)) +
-      '</p><h2>' + esc(topic.title) + '</h2><p class="as-meta">' + WF.filter(function (_, n) {return steps[n] === true;}).length +
-      ' de 6 etapas concluídas · A seguir, ' + esc(WF[i].toLocaleLowerCase('pt-BR')) +
-      '</p><span class="as-marks" aria-hidden="true">' + marks + '</span></div><button class="btn" data-as-resume="' +
-      esc(topic.id) + '">' + STUDY_STEPS[i].label + '</button></section>';
   }
   function studyTarget(selector) {
     var el = document.querySelector(selector);
@@ -4219,7 +4219,6 @@ oBuild();
   document.addEventListener('change',function(e){var t=e.target;if(t.id==='ec-motion'){FO().companionMotion=t.checked;companionMotion();save();return;}if(t.id==='wf-topic'){var old=wfItem(), note=$('#wf-note');if(old&&note)old.note=note.value;S.ui.wfTopic=t.value;save();render();}else if(t.hasAttribute('data-wf')){var x=wfItem(), i=+t.dataset.wf;if(x&&i>=0&&i<WF.length){if(!Array.isArray(x.steps))x.steps=[];x.steps[i]=t.checked;x.touched=Date.now();var n=$('#wf-note');if(n)x.note=n.value;save();render();}}});
 
   /* V12: integração com os dados existentes; apresentação em módulo separado. */
-  function workspaceHome(){var a=agg(logsIn(today(),today())), due=rvDue();var weak=S.topics.map(function(x){return {t:x,s:topicState(x)};}).filter(function(x){return x.s.s===1;}).sort(function(a,b){return a.s.acc-b.s.acc;})[0];return '<div class="panel w workspace"><h3>Seu dia de aprendizagem</h3><div class="ws-priority"><div><b>'+fmt(a.min)+'</b>Estudo registrado hoje</div><div><b>'+due.length+'</b>Revisões vencidas ou de hoje</div><div><b>'+(a.pct==null?'—':a.pct+'%')+'</b>Acertos registrados hoje</div></div>'+(weak?'<p>Reforce: <button class="btn ghost" data-ws-open="'+esc(weak.t.id)+'">'+esc(weak.t.title)+' · '+weak.s.acc+'%</button></p>':'')+'</div>';}
   document.addEventListener('click',function(e){var b=e.target.closest('[data-ws-open]');if(b){S.ui.page='plus';TABS().plus='knowledge';S.ui.kTopic=b.dataset.wsOpen;save();render();toTop();}if(e.target.id==='ws-focus-toggle'){FO().minimal=!FO().minimal;save();renderFocus();}});
   function knowledgePage(){
     var t=S.topics.find(function(t){return String(t.id)===String(S.ui.kTopic);})||S.topics[0];
@@ -4266,7 +4265,22 @@ oBuild();
     if(a==='goto'){S.ui.kTopic=b.dataset.id;save();render();}
     if(a==='flash'){var f=$('#kn-front').value.trim(),back=$('#kn-back').value.trim();if(!f||!back){toast('Preencha frente e verso.');return;}FC().cards.push(fcNewCard(subjName(t.subj)+'::'+t.title,f,back,'conhecimento',{topicId:k}));delete item.draft;save();render();var saved=$('#as-card-status');saved.textContent=SAVEERR?'Falha ao salvar.':'Flashcard criado.';studyTarget('#kn-front');}
   });
+  function startPreferences(first){
+    const initial=S;
+    StudyStart.show({state:S,first,today:today(),colors:SWATCH,save(patch){
+      if(initial!==S || window.EstudosCloud.isStale() || window.EstudosCloud.isBusy()) throw Error('Os dados mudaram. Reabra o aplicativo e tente novamente.');
+      const next={...S,...patch};
+      validateBackup(next);
+      try {localStorage.setItem(LS,JSON.stringify(next));}
+      catch(e){throw Error('Não foi possível salvar. Confira o espaço do navegador.');}
+      load();render();toast('Preferências salvas.');
+    }});
+  }
   /* ---------- início ---------- */
+  let firstAccess=false;
+  try{firstAccess=localStorage.getItem(LS)===null;}catch(e){}
+  window.__estudos = { isRest,toggleRest, restoring:()=>restoring, validateBackup, foco: { FO: FO, SESS: SESS, T: T, evoHours: evoHours, stageOf: stageOf, STAGES: STAGES, VARIANTS: VARIANTS, pomoStep: pomoStep, dispSec: dispSec, finishSession: finishSession, renderFocus: renderFocus }, state: function () { return S; }, render: render, syncRev: syncRev, revTick: revTick, enemFits: enemFits, fc: FC, sched: fcSched };
+  FN.home = window.createAstraHome(window.__estudos);
   load();
   S.ui.page=routePage() || (location.hash?'home':S.ui.page);
   history.replaceState(null,'','#/'+(routes[S.ui.page]||'inicio'));
@@ -4274,11 +4288,23 @@ oBuild();
   if (COMPACT) document.documentElement.classList.add('compact');
   render();
   timerInit();
-  setInterval(function () { tick(false); }, 1000);
+  setInterval(function () {
+    var now = new Date();
+    if (!now.getMinutes() && !now.getSeconds()) updateTop();
+  }, 1000);
   setInterval(timerTick, 1000);
   setInterval(revTick, 30000);
   var LZ = 0, LZT = 0;
   window.__lazy = function () { clearTimeout(LZT); LZT = setTimeout(function () { if (document.hidden) return; try { if (window.__ach) window.__ach(); if (window.__plus) window.__plus(); } catch (e) {} }, 400); };
   document.addEventListener('visibilitychange', function () { document.documentElement.setAttribute('data-hidden', document.hidden ? '1' : '0'); });
-  window.__estudos = { isRest,toggleRest, restoring:()=>restoring, validateBackup, foco: { FO: FO, SESS: SESS, T: T, evoHours: evoHours, stageOf: stageOf, STAGES: STAGES, VARIANTS: VARIANTS, pomoStep: pomoStep, dispSec: dispSec, finishSession: finishSession, renderFocus: renderFocus }, state: function () { return S; }, render: render, syncRev: syncRev, revTick: revTick, enemFits: enemFits, fc: FC, sched: fcSched };
+  if(firstAccess){
+    if($('#astra-takeoff'))window.addEventListener('astra-ready',()=>startPreferences(true),{once:true});
+    else startPreferences(true);
+  }
+  if(StudyBilling.enabled&&new URLSearchParams(location.search).has('estudos_planos')){
+    const back=new URL(location.href);
+    back.searchParams.delete('estudos_planos');
+    history.replaceState(null,'',back.href);
+    if(window.StudyProfiles.owner)StudyPlans.open(()=>S,today(),P.addDays);
+  }
 })();

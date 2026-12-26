@@ -48,7 +48,7 @@ function records(f){
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={routes,elapsed,finish,records,airports};return;}
 const app=window.__estudos, state=()=>app.state(), $=(s,r=document)=>r.querySelector(s);
-const root=$('#page'),KEY='estudos.flight.active.v1',MAIN='estudos_soldado_pe_v1',BACKUP='estudos.flight.backup.v1';
+const root=$('#page'),KEY=window.StudyProfiles.key('estudos.flight.active.v1'),MAIN=window.StudyProfiles.key('estudos_soldado_pe_v1'),BACKUP=window.StudyProfiles.key('estudos.flight.backup.v1');
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const button=(action,title,primary=false)=>'<button type="button" class="btn '+(primary?'':'ghost')+'" data-vf="'+action+'">'+title+'</button>';
 const fmt=ms=>{let n=Math.ceil(ms/1000);return pad(Math.floor(n/60))+':'+pad(n%60)};
@@ -70,7 +70,7 @@ function persist(next){
  next.revision=(next.revision||0)+1;
  localStorage.setItem(KEY,JSON.stringify(next));flight=next;
 }
-function message(error){if(error.name==='QuotaExceededError')error=Error('Espaço local insuficiente. Exporte um backup do Estudos antes de continuar.');const el=$('#vf-error');if(el)el.textContent=error.message||'Não foi possível salvar. Seu voo continua disponível.';}
+function message(error){if(error.name==='QuotaExceededError')error=Error('Espaço local insuficiente. Exporte um backup do ASTRA antes de continuar.');const el=$('#vf-error');if(el)el.textContent=error.message||'Não foi possível salvar. Seu voo continua disponível.';}
 const mapURL=new URL('flight-map.js',document.currentScript?.src||new URL('assets/flight.js',document.baseURI));
 let journalLines=[],atlas,loader,hideTimer,lastSecond,hoverPort;
 function mapView(){
@@ -210,7 +210,7 @@ const symbols=[
  'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'
 ];
 const glyph=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+symbols[i%12]+'"/></svg>';
-const preferences='estudos.flight.cabin.v1';
+const preferences=window.StudyProfiles.key('estudos.flight.cabin.v1');
 let prefs={blur:false,extra:[]};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(preferences))||{})}catch{}
 function storePrefs(){try{localStorage.setItem(preferences,JSON.stringify(prefs))}catch{message(Error('Preferência disponível só nesta sessão.'))}}
@@ -392,7 +392,7 @@ function detach(animate){
  if(!animate||reduce())done();
  else{
    const start=origin;
-   stub.animate([{transform:start},{transform:'translateY(68px) rotate(-6deg)',offset:.62},{transform:'translateY(56px) rotate(-2deg)',offset:.83},{transform:'translateY(60px) rotate(-3deg)'}],{duration:500,easing:'ease-out'}).onfinish=done;
+   stub.animate([{transform:start},{transform:'translateY(68px) rotate(-6deg)',offset:.62},{transform:'translateY(56px) rotate(-2deg)',offset:.83},{transform:'translateY(60px) rotate(-3deg)'}],{duration:parseFloat(getComputedStyle(stub).getPropertyValue('--motion-long'))||680,easing:getComputedStyle(stub).getPropertyValue('--motion-in').trim()||'ease-out'}).onfinish=done;
  }
 }
 function setup(){
@@ -469,7 +469,7 @@ const backupRef='indexeddb:estudos-flight/backup/v1';
 async function flightBackup(raw){
  const legacy=localStorage.getItem(BACKUP);
  const db=await new Promise((resolve,reject)=>{
-   const op=indexedDB.open('estudos-flight',1);
+   const op=indexedDB.open(window.StudyProfiles.key('estudos-flight'),1);
    op.onupgradeneeded=()=>op.result.createObjectStore('backup');
    op.onerror=()=>reject(op.error);op.onsuccess=()=>resolve(op.result);
  });

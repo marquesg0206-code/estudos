@@ -1,6 +1,6 @@
 (function(){'use strict';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let dbPromise;function db(){return dbPromise||(dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('estudos-materials-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('pdf',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);}).catch(e=>{dbPromise=null;throw e;}));}
+let dbPromise;function db(){return dbPromise||(dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open(window.StudyProfiles.key('estudos-materials-v1'),1);r.onupgradeneeded=()=>r.result.createObjectStore('pdf',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);}).catch(e=>{dbPromise=null;throw e;}));}
 async function store(mode,fn){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('pdf',mode),r=fn(t.objectStore('pdf'));t.oncomplete=()=>resolve(r.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);});}
 const all=()=>store('readonly',s=>s.getAll());const put=x=>store('readwrite',s=>s.put(x));const remove=id=>store('readwrite',s=>s.delete(id));
 function panel(d){return `<div class="panel w kn workspace"><h3>Grafo global</h3><p class="muted">Conexões registradas por você. Os nós sem vínculos também aparecem.</p><div class="ws-controls"><label>Disciplina <select class="inp" id="ws-filter"><option value="">Todas</option>${[...new Set(d.topics.map(t=>t.subject))].sort().map(s=>`<option>${esc(s)}</option>`).join('')}</select></label><label>Pesquisar <input class="inp" id="ws-search" placeholder="Nome do conteúdo"></label><button class="btn ghost" id="ws-minus" aria-label="Diminuir zoom">−</button><button class="btn ghost" id="ws-plus" aria-label="Aumentar zoom">+</button><button class="btn ghost" id="ws-reset">Centralizar</button></div><div class="ws-viewport" id="ws-view" tabindex="0" aria-label="Mapa de conhecimento com rolagem"><svg id="ws-svg" role="group" aria-label="Conteúdos conectados"></svg></div><p id="ws-count" class="muted" role="status"></p><div class="ws-legend">● Não visto · <span style="color:#d97776">● Ponto fraco</span> · <span style="color:#d9aa55">● Em estudo</span> · <span style="color:#739de0">● Visto</span> · <span style="color:#65b99a">● Dominado</span></div><div id="ws-list" class="ws-list"></div></div><div class="panel w kn workspace"><h3 id="as-pdf" tabindex="-1">PDFs locais</h3><p class="muted">Arquivos neste navegador, separados do backup JSON do aplicativo. Exporte os PDFs antes de limpar os dados do site. Limite de 25 MB por arquivo.</p><label for="ws-file">Adicionar PDF ao conteúdo atual</label><input id="ws-file" class="inp" type="file" accept="application/pdf,.pdf" multiple><button class="btn ghost" id="ws-all">Mostrar todos os PDFs</button><div id="ws-pdfs"></div>${window.EstudosKnowledge.finish(d,0)}<p id="ws-msg" role="status" class="muted"></p></div>`;}
@@ -16,13 +16,9 @@ if (typeof document !== 'undefined' && document.currentScript) {
   style.href = new URL('study-time.css',base).href;
   const analysis = document.createElement('script');
   analysis.src = new URL('study-time.js',base).href;
-  const home=document.createElement('script'), layout=document.createElement('link');
-  home.src=new URL('home.js',base).href;
-  layout.rel='stylesheet';
-  layout.href=new URL('home.css',base).href;
   const flight=document.createElement('script'), cabin=document.createElement('link');
   flight.src=new URL('flight.js',base).href;
   cabin.rel='stylesheet';
   cabin.href=new URL('flight.css',base).href;
-  document.head.append(style,analysis,layout,home,cabin,flight);
+  document.head.append(style,analysis,cabin,flight);
 }

@@ -1,0 +1,106 @@
+/* Durações compartilhadas com as animações programáticas da tela inicial. */
+:root{
+ --motion-fast:140ms; --motion-medium:240ms; --motion-long:680ms; --motion-out:150ms;
+ --motion-in:cubic-bezier(.22,1,.36,1); --motion-step:40ms;
+ --motion-timer:900ms; --motion-print:1600ms;
+ --motion-window:2100ms; --motion-zip:800ms;
+}
+#astra-takeoff{position:fixed;inset:0;width:100%;height:100%;z-index:2147483646;display:grid;place-items:center;overflow:hidden;margin:0;padding:0;border:0;background:radial-gradient(ellipse,#c9d8df,#65798d 56%,#21344c);animation:astraFade var(--motion-window) both;cursor:pointer}
+.a-pane{width:min(60vw,39vh);aspect-ratio:.71;position:relative;overflow:hidden;border-radius:48% / 36%;background:linear-gradient(#1f70bf,#86d4ff 52%,#ffe4be 80%);box-shadow:0 0 0 6px #243a53,0 0 0 13px #8798a9,0 0 0 26px #dae3e9,0 6px 0 28px #53687a,0 18px 46px 25px #15284288;animation:astraZoom var(--motion-window) cubic-bezier(.53,0,.32,1) both}
+.a-blind{position:absolute;inset:0;background:linear-gradient(90deg,#7b8d9e,#e7edf0 42%,#98a9b6);box-shadow:0 8px 20px #122e5055;animation:astraLift var(--motion-long) 60ms var(--motion-in) both}
+.a-blind:after{content:"";position:absolute;bottom:9%;left:36%;width:28%;height:3%;background:#8293a2;border-radius:50px;box-shadow:inset 0 3px 4px #314557,0 2px white}
+.a-cloud{position:absolute;inset:0 -100%;background:radial-gradient(ellipse 15% 18% at 39% 54%,white 15%,transparent 100%),radial-gradient(ellipse 22% 19% at 64% 63%,#fff,transparent),radial-gradient(ellipse 32% 18% at 32% 68%,white,transparent),linear-gradient(transparent 54%,white 81%);animation:astraCloud var(--motion-window) both}
+@keyframes astraLift{to{transform:translateY(-103%)}}
+@keyframes astraZoom{0%,36%{transform:scale(1)}90%,100%{transform:scale(var(--zoom,12))}}
+@keyframes astraCloud{from{transform:translateX(-15%)}to{transform:translateX(13%);opacity:.3}}
+@keyframes astraFade{0%,75%{opacity:1}100%{opacity:0}}
+html[data-hidden="1"] :is(#astra-takeoff,#astra-takeoff *,#focus *){animation-play-state:paused!important}
+#astra-jet{position:fixed;left:0;top:0;width:100vw;height:100dvh;pointer-events:none;view-transition-name:astra;transform:translate(-105%, -25%)}
+#astra-jet svg{overflow:visible}
+#astra-jet span{position:absolute;left:100%;top:100%;transform:translate(-50%,-50%) rotate(-12deg);font:48px/1 sans-serif;color:white;text-shadow:0 2px 6px #182959}
+html[data-zip]::view-transition-old(root),html[data-zip]::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html[data-zip]::view-transition-new(root){animation:zipEast var(--motion-zip) cubic-bezier(.42,0,.22,1) both}
+html[data-zip=west]::view-transition-new(root){animation-name:zipWest}
+html[data-zip]::view-transition-group(astra){animation:jetEast var(--motion-zip) cubic-bezier(.42,0,.22,1) both;z-index:5;overflow:visible}
+html[data-zip=west]::view-transition-group(astra){animation-name:jetWest}
+html[data-zip]::view-transition-old(astra){display:none}
+html[data-zip]::view-transition-new(astra){animation:none;mix-blend-mode:normal;overflow:visible}
+@keyframes zipEast{from{clip-path:polygon(-205% -125%,-5% 75%,-205% 275%)}to{clip-path:polygon(-10% -175%,190% 25%,-10% 225%)}}
+@keyframes zipWest{from{clip-path:polygon(305% -125%,105% 75%,305% 275%)}to{clip-path:polygon(110% -175%,-90% 25%,110% 225%)}}
+@keyframes jetEast{from{transform:translate(-105%,-25%)}to{transform:translate(90%,-75%)}}
+@keyframes jetWest{from{transform:translate(105%,-25%) scaleX(-1)}to{transform:translate(-90%,-75%) scaleX(-1)}}
+#focus.radar-on .fo-ringw{width:min(26vh,42vw,195px);flex:none;margin:18px 0;isolation:isolate}
+.scope-disc{position:absolute;inset:-28%;border-radius:50%;overflow:hidden;z-index:-1;color:var(--vn-sign,#70e1c5);background:repeating-radial-gradient(circle,transparent 0 14%,currentColor 14.3% 14.7%,transparent 15%),linear-gradient(currentColor 1px,transparent 1px) center/32px 32px,linear-gradient(90deg,currentColor 1px,transparent 1px) center/32px 32px;opacity:.23}
+.scope-disc i{display:block;height:100%;background:conic-gradient(transparent 66%,currentColor 99%,transparent);animation:sweep 6s linear infinite}
+@keyframes sweep{to{transform:rotate(360deg)}}
+#focus.radar-on :is(#fo-progress,#fo-sub){display:none!important}
+#focus.radar-on #fo-time{font-size:clamp(32px,7vh,65px);position:relative}
+.a-route{width:min(380px,85vw);font:13px/1.5 var(--vn-mono,monospace);position:relative}
+.a-route svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.6}
+.a-route #a-solid{stroke-width:3}
+.a-route circle,.a-route #a-air{fill:var(--vn-sign,currentColor);stroke:none}
+.a-route div{display:flex;justify-content:space-between;text-transform:uppercase;font-size:11px;letter-spacing:.12em}
+.a-ticket{border:1px dashed currentColor;padding:20px;border-radius:18px;text-align:center;overflow:hidden}
+.a-ticket b{display:block;font-size:24px;margin:10px}
+.a-ticket i{display:block;font-size:32px;animation:arrival var(--motion-long) var(--motion-in) }
+@keyframes arrival{from{transform:translate(-50%,-40px) rotate(20deg)}70%{transform:translate(-12%,0)}}
+@media(prefers-reduced-motion:reduce){.scope-disc i,.a-ticket i{animation:none}}
+html[data-motion=reduced] :is(.scope-disc i,.a-ticket i){animation:none}
+.a-ticket .a-route{width:100%;max-width:360px;margin:auto}
+.a-ticket #a-air{animation:touchdown var(--motion-long) var(--motion-in) }
+@keyframes touchdown{from{transform:translate(270px,18px) rotate(14deg)}}
+html[data-hidden="1"] :is(.a-ticket *,#astra-jet){animation-play-state:paused!important}
+html[data-motion=reduced] .a-ticket #a-air{animation:none}
+@media(prefers-reduced-motion:reduce){.a-ticket #a-air{animation:none}}
+#a-config[hidden]{display:none!important}
+
+/* A seleção acompanha a posição real dos links, inclusive na barra horizontal. */
+html[data-family=voonoturno] #nav{position:relative;isolation:isolate}
+html[data-family=voonoturno] #nav[data-marker]::before{
+ content:"";position:absolute;pointer-events:none;left:0;top:0;
+ width:var(--nav-w);height:var(--nav-h);border-radius:var(--nav-radius);
+ transform:translate(var(--nav-x),var(--nav-y));background:var(--vn-main);
+ transition:transform var(--motion-medium) var(--motion-in)
+}
+html[data-family=voonoturno][data-skin] .side #nav[data-marker] a.on{background:transparent!important}
+html #nav.pgchg a.on svg,html[data-skin] #page.pg-in,
+html[data-skin] #page.pg-in>*{animation:none!important}
+
+@media (prefers-reduced-motion:no-preference){
+ html:not([data-motion=reduced]):not(.vn-light) body :is(button,.btn,[role=button]):not(:disabled){
+  transition-property:transform,opacity,background-color,color,border-color,scale;
+  transition-duration:var(--motion-fast);transition-timing-function:var(--motion-in)
+ }
+ html:not([data-motion=reduced]) body :is(button,.btn,[role=button]):not(:disabled):active{
+  scale:.98
+ }
+ html:not([data-motion=reduced]) :is(.vn-content,.fcdeck,.skopt,.card:not(.drag),.tile,.lcard,.ac){
+  transition:transform var(--motion-medium) var(--motion-in),opacity var(--motion-fast)
+ }
+ @media(hover:hover){
+  html[data-skin][data-family] body :is(.vn-content,.fcdeck,.skopt,.card:not(.drag),.lcard,.tile,.ac):hover{
+   transform:translateY(-2px);box-shadow:var(--air-shadow,0 5px 14px #10182814)
+  }
+ }
+}
+@media(forced-colors:none){
+ input[type=checkbox]:checked:not([role=switch]):not(:indeterminate){
+  background:var(--vn-main,var(--accent));color:var(--vn-on,var(--on-ac));
+  appearance:none;border-radius:3px;min-width:13px;min-height:13px;position:relative
+ }
+ input[type=checkbox]:checked:not([role=switch]):not(:indeterminate)::after{
+  content:"";position:absolute;inset:0;background:currentColor;
+  clip-path:polygon(12% 53%,23% 42%,42% 60%,78% 21%,89% 32%,42% 81%);
+ }
+ input[type=checkbox].draw-check:checked::after{
+  animation:astra-check var(--motion-fast) var(--motion-in)
+ }
+}
+@keyframes astra-check{from{clip-path:polygon(12% 53%,23% 42%,23% 42%,23% 42%,12% 53%,12% 53%)}
+ 42%{clip-path:polygon(12% 53%,23% 42%,42% 60%,42% 60%,42% 81%,42% 81%)}}
+html[data-hidden="1"] *,html[data-hidden="1"] *::before,html[data-hidden="1"] *::after,
+#focus.pz .scope-disc i,#focus:not(.on) .scope-disc i,
+html body :is(.sc *,.air-window i,.ec-run *,.comp-portrait),
+html body .fk.on:before{animation-play-state:paused!important}
+html:not([data-hidden="1"]) #focus.on:not(.pz) :is(.sc *,.air-window i,.ec-run *,.comp-portrait):not(.air-asleep *){animation-play-state:running!important}
+html[data-zip] *{transition:none!important}

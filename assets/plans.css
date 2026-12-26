@@ -1,0 +1,9 @@
+#study-plans section{border:1px solid var(--line,#9296a955);padding:16px;border-radius:16px}
+#study-plans h3{font-size:17px;margin:6px 0}
+#study-plans .plans-pro{background:linear-gradient(125deg,#729fff22,#9266ee11);border-color:#729fffa6}
+#study-plans table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
+#study-plans th,#study-plans td{text-align:right;white-space:normal;overflow-wrap:anywhere;padding:8px 3px;border-bottom:1px solid var(--line,#9296a955)}
+#study-plans th:first-child{text-align:left}
+#study-plans .study-load{display:grid;grid-template-columns:auto minmax(30px,1fr) auto;gap:10px;align-items:center;font-size:13px}
+#study-plans progress{width:100%;accent-color:#648ff6;height:10px}
+#study-plans .billing-test{display:grid;gap:10px;min-width:0}

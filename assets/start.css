@@ -1,0 +1,12 @@
+dialog.study-start{color:var(--ink,#202337);background:var(--card,#fff);border:1px solid #8c9bbc44;border-radius:24px;padding:clamp(18px,4vw,32px);width:min(510px,93vw);max-height:92dvh;box-sizing:border-box;box-shadow:0 24px 90px #070e2755}
+.study-start::backdrop{background:#09132899;backdrop-filter:blur(5px)}
+.study-start form,.study-start label{display:grid;gap:10px;min-width:0}
+.study-start label{font-size:14px;gap:5px}
+.study-start h2,.study-start p{margin:0;line-height:1.4}
+.study-start p{font-size:14px}
+.study-start small{font-weight:700;letter-spacing:.1em}
+.study-start .inp{min-width:0;width:100%;box-sizing:border-box;font-size:16px}
+.start-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.start-grid label{align-content:space-between}
+.study-start .btn{white-space:normal;min-height:43px}
+@media(max-width:430px){.start-grid{grid-template-columns:1fr 1fr}.start-grid label:last-child{grid-column:1/-1}}

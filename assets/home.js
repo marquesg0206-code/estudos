@@ -1,7 +1,7 @@
 /* Início — reuse the planner's status control and Foco's session actions. */
-(()=>{
+window.createAstraHome=function(app){
 'use strict';
-const $=(s,r=document)=>r.querySelector(s), app=window.__estudos, plan=window.PLAN;
+const $=(s,r=document)=>r.querySelector(s), plan=window.PLAN;
 const page=$('#page'), html=document.documentElement;
 if(!app || !page || !plan)return;
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -25,7 +25,7 @@ const air=()=>html.dataset.family==='voonoturno';
 const jet='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M29 16q0-2-5-2h-5L11 2H8l4 12-7 1-3-4H1l1 5-1 5h1l3-4 7 1-4 12h3l8-12h5q5 0 5-2Z"/></svg>';
 const net='<svg class="vn-world" viewBox="0 0 620 280" aria-hidden="true"><defs><pattern id="vn-dot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4"/></pattern></defs><path fill="url(#vn-dot)" d="M8 57 49 37 88 40 99 24 160 41 150 62 174 73 149 93 126 118 131 131 112 119 98 122 102 141 128 151 109 151 78 126 57 82 36 68 21 82 16 68ZM155 30 213 9 242 18 219 52 189 64 185 40ZM124 151 158 141 179 157 218 171 207 199 189 207 174 240 163 251 168 264 151 255 148 217 135 195 112 170ZM266 69 292 39 317 53 347 40 404 31 421 21 447 36 511 33 547 51 529 62 499 58 477 89 491 103 470 141 451 132 444 145 458 157 435 151 417 120 396 128 382 151 369 122 346 107 359 131 334 140 323 114 289 100 279 109 259 100 268 84 289 83 297 68 289 57 276 77ZM268 106 304 110 326 143 352 144 336 162 334 187 318 204 303 207 291 173 292 157 264 158 247 138ZM471 189 500 179 506 165 527 183 537 206 519 223 503 211 474 217ZM524 146 555 156 570 171 542 165ZM490 104 508 81 505 96ZM559 235 577 215 581 219 566 240Z"/><path d="M12 210Q233 -76 503 112M151 199Q319 6 559 210" fill="none" stroke="currentColor" stroke-dasharray="4 5"/></svg>';
 const bars='<svg aria-hidden="true" viewBox="0 0 150 34" preserveAspectRatio="none">'+Array.from({length:55},(_,i)=>'<rect x="'+(i*2.75)+'" width="'+[2,1,.7,2.3,1.5,2,1][(i*i+3*i)%7]+'" height="34"/>').join('')+'</svg>';
-let lastBoard=new Map(),lastPct,slotDay,slotStart;
+let lastBoard=new Map(),slotDay,slotStart;
 const duration=n=>pad(Math.floor(n/60))+':'+pad(Math.floor(n%60));
 const flightTime=n=>pad(Math.floor(n/60)%24)+':'+pad(n%60);
 const daysBetween=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
@@ -73,6 +73,7 @@ function routePanel(s,elapsed){
  btn.className='vn-route vn-content';
  btn.innerHTML='<header><h3><button type="button" aria-haspopup="dialog">Rota dos conteúdos '+icon('arrow')+'</button></h3><span>'+pct+'% · '+count+' de '+total+' tópicos</span></header>'+
  '<div class="vn-track"><i></i>'+Array.from({length:9},(_,i)=>'<b style="left:'+10*(i+1)+'%"></b>').join('')+'<em>'+jet+'</em></div><footer><strong>'+pace+'</strong><span>'+pct+'% visto · '+Math.round(elapsed)+'% do tempo</span></footer>';
+ btn.classList.toggle('behind',pace==='Atrasado');
  btn.classList.toggle('at-origin',!pct);btn.querySelector('.vn-track').style.setProperty('--progress',pct+'%');
  btn.onclick=()=>showScales(items);return btn;
 }
@@ -89,18 +90,38 @@ function showScales(items){
  box.querySelector('button').onclick=()=>box.close();box.onclose=()=>box.remove();
  document.body.append(box);box.showModal();
 }
-function depart(){
- const stub=$('.vn-stub'),rect=stub.getBoundingClientRect();
- const copy=stub.cloneNode(true);copy.className='departure-copy';copy.inert=true;
- copy.style.cssText='left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
- copy.innerHTML='<strong>Embarcado</strong>'+jet;
- document.body.append(copy);copy.onanimationend=e=>{if(e.target===copy)copy.remove()};setTimeout(()=>copy.remove(),1200);
+let entered=false, boardingNow=false;
+const reduced=()=>html.dataset.motion==='reduced'||html.classList.contains('vn-light')||matchMedia('(prefers-reduced-motion:reduce)').matches;
+const positions=new Map();
+function revealHome(block){
+ if(!block?.isConnected||$('#astra-takeoff'))return;
+ const first=!entered;
+ entered=true;
+ const cards=[...block.querySelectorAll(':scope > section,.vn-nums article')];
+ cards.forEach((card,index)=>{
+   const track=$('.vn-track',card),delay=first?index:0;
+   card.style.setProperty('--order',delay);
+   if(first&&!reduced())card.classList.add('arrival-card');
+   if(!track)return;
+   const key=card.classList.contains('vn-content')?'content':'exam';
+   const pct=parseFloat(track.style.getPropertyValue('--progress')),from=positions.get(key)??0;
+   positions.set(key,pct);
+   if(reduced()||from===pct)return;
+   track.style.setProperty('--from',from+'%');
+   track.style.setProperty("--ratio",from/100);
+   track.style.setProperty("--target",pct/100);
+   track.classList.add('in-flight');
+ });
 }
+window.addEventListener('astra-ready',()=>revealHome($('#hn.vn')),{once:true});
 function boarding(block,s,task,ongoing,reason){
  const now=new Date(),minute=now.getHours()*60+now.getMinutes();
  if(slotDay!==day||slotStart<minute){slotDay=day;slotStart=Math.ceil(minute/5)*5}
  const today=s.cards.filter(c=>c.date===day&&!c.event).sort((a,b)=>a.order-b.order);
+ const doneRow=$('.vn-stub input:checked');
+ const completed=doneRow && s.cards.find(c=>c.id===doneRow.dataset.id && c.status==='done');
  const line=today.filter(c=>c.status==='done'||c!==shown);
+ if(completed && !line.includes(completed))line.unshift(completed);
  if(task)line.splice(Math.max(0,line.findLastIndex(c=>c.status==='done')+1),0,{...task,depart:true});
  let start=slotStart;
  const next=new Map();
@@ -108,54 +129,58 @@ function boarding(block,s,task,ongoing,reason){
    const done=c.status==='done',status=done?'Concluído':c.depart?'Embarcando':'Previsto';
    const at=done?'—':flightTime(start);
    if(!done)start+=Number(c.min)||0;
-   const changed=lastBoard.has(c.id)&&lastBoard.get(c.id)!==status+at;
-   next.set(c.id,status+at);
+   const changed=lastBoard.has(c.id)&&lastBoard.get(c.id)!==status;
+   next.set(c.id,status);
+   const label=changed&&!reduced()?[...status].map((ch,i)=>'<i style="--letter:'+i+'">'+ch+'</i>').join(''):status;
    const name=plan.SUBJECTS.find(x=>x.k===c.subj)?.short||subject(c.subj);
-   return '<div class="vn-row"><time class="'+(changed?'vn-change':'')+'">'+at+'</time><span title="'+esc(c.title)+'">'+esc(name)+'</span><span>'+Number(c.min||0)+'m</span><b class="'+(changed?'vn-change ':'')+(done?'done':c.depart?'now':'')+'">'+status+'</b></div>';
+   return '<div class="vn-row"><time>'+at+'</time><span title="'+esc(c.title)+'">'+esc(name)+'</span><span>'+Number(c.min||0)+'m</span><b class="'+(changed?'vn-change ':'')+(done?(c===completed?'done just-done':'done'):c.depart?'now':'')+'">'+label+'</b></div>';
  }).join('');
  lastBoard=next;
  const exam=s.exam||plan.EXAM,span=Math.max(1,daysBetween(plan.START,exam)),pct=Math.max(0,Math.min(100,daysBetween(plan.START,day)*100/span));
- const rank=Math.max(0,plan.SUBJECTS.findIndex(x=>x.k===task?.subj))%7;
+ const rank=plan.SUBJECTS.findIndex(x=>x.k===task?.subj);
+ const tone=rank>=0?rank%10:[...(task?.subj||'')].reduce((v,c)=>(31*v+c.charCodeAt(0))%10,0);
  const mono=(label,value)=>'<div><small>'+label+'</small><b>'+value+'</b></div>';
  const code=task?.subj||'OK';
- const active=app.foco.T().active;
- const doneRow=$('.vn-stub input:checked');
+ const active=app.foco.T().active,stats=numbers(s);
  const oldStub=doneRow?.closest('.vn-stub');
  const drop=oldStub?.cloneNode(true),rect=oldStub?.getBoundingClientRect();
  const action=active?'data-t="open"':task?'data-hn="start"':'data-a="nav" data-p="timer"';
  block.className='vn';block.innerHTML='<section class="vn-pass"><div class="vn-body">'+net+
- '<div class="vn-kicker">'+jet+' Cartão de embarque</div><div class="vn-dest"><span style="--chip:var(--vn-c'+rank+')">'+icon('book')+esc(code)+'</span><h2>'+esc(task?subject(task.subj):'Plano em dia')+'</h2><p>'+esc(task?.title||'Nenhuma partida pendente.')+'</p></div>'+
+ '<div class="vn-kicker">'+jet+' Cartão de embarque</div><div class="vn-dest"><span style="--chip:var(--seal-'+tone+')">'+icon('book')+esc(code)+'</span><h2>'+esc(task?subject(task.subj):'Plano em dia')+'</h2><p>'+esc(task?.title||'Nenhuma partida pendente.')+'</p></div>'+
  '<div class="vn-data">'+mono('Partida sugerida',ongoing?'Em curso':task?flightTime(slotStart):'—')+mono('Duração',task?.min?Number(task.min)+' min':'Livre')+'</div></div>'+
  '<div class="vn-stub"><div class="vn-tag">'+esc(reason)+'</div>'+bars+'<button class="vn-btn" '+action+'>'+jet+(active?'Retomar':task?'Embarcar':'Abrir Foco')+'</button>'+
  (shown?'<label><input type="checkbox" data-c="status" value="done" data-id="'+esc(shown.id)+'"> Concluir tópico</label>':'')+'</div></section>'+
  '<section class="vn-board"><header><h3>Partidas de hoje</h3><button data-a="nav" data-p="plan">Plano '+icon('arrow')+'</button></header><div class="vn-row vn-cols"><span>Hora</span><span>Matéria</span><span>Min</span><span>Status</span></div><div class="vn-rows">'+(rows||'<p>Sem partidas hoje. Céu limpo.</p>')+'</div><button class="vn-pick" data-hn="choose">Escolher outro conteúdo '+icon('arrow')+'</button></section>'+
- '<div class="vn-nums">'+numbers(s)+'</div><section class="vn-route"><header><h3>Rota até a prova</h3><span>'+Math.round(pct)+'%</span></header><div class="vn-track"><i></i>'+Array.from({length:Math.min(80,Math.floor((span-1)/7))},(_,i)=>'<b style="left:'+((i+1)*700/span)+'%"></b>').join('')+'<em>'+jet+'</em></div><footer><span>Início · '+short(plan.START)+'</span><span>Prova · '+short(exam)+'</span></footer></section>';
+ '<div class="vn-nums">'+stats+'</div><section class="vn-route"><header><h3>Rota até a prova</h3><span>'+Math.round(pct)+'%</span></header><div class="vn-track"><i></i>'+Array.from({length:Math.min(80,Math.floor((span-1)/7))},(_,i)=>'<b style="left:'+((i+1)*700/span)+'%"></b>').join('')+'<em>'+jet+'</em></div><footer><span>Início · '+short(plan.START)+'</span><span>Prova · '+short(exam)+'</span></footer></section>';
+ $('.vn-nums',block).dataset.value=stats;
  const resting=app.isRest(day);
  const row=document.createElement('div');
  row.className='rest-actions';
  row.innerHTML='<button type="button" class="btn sm ghost" aria-pressed="'+resting+'">'+(resting?'Desfazer descanso':'Marcar descanso hoje')+'</button>';
- row.firstChild.onclick=()=>{app.toggleRest(day);render();$('.rest-actions button')?.focus({preventScroll:true});};
+ row.firstChild.onclick=()=>{app.toggleRest(day);render();$('#hn-hi .rest-link')?.focus({preventScroll:true});};
  if(resting && !ongoing){
    $('.vn-pass',block).remove();$('.vn-board',block).remove();
    row.insertAdjacentHTML('afterbegin','<div><h2>Hoje é dia de descanso</h2><p>Sua sequência está preservada. As atividades continuam no plano.</p></div>');
  }
- block.prepend(row);
+ if(row.firstElementChild!==row.lastElementChild)block.prepend(row);
  block.append(routePanel(s,pct));
  const track=$('.vn-track',block);
  track.style.setProperty('--progress',pct+'%');
- const prev=lastPct??0;lastPct=pct;
- if(!$('#vn-ambient')){
-   const bg=document.createElement('div');bg.id='vn-ambient';bg.innerHTML=net.replaceAll('vn-dot','vn-bg-dot');bg.insertAdjacentHTML('beforeend','<span>'+jet+'</span><span>'+jet+'</span>');document.body.prepend(bg);
- }
- try{html.classList.toggle('vn-light',!!JSON.parse(localStorage.getItem('estudos.flight.cabin.v1'))?.light)}catch{}
+
+ try{html.classList.toggle('vn-light',!!JSON.parse(localStorage.getItem(window.StudyProfiles.key('estudos.flight.cabin.v1')))?.light)}catch{}
  page.replaceChildren(block);
-if(drop){const mark=document.createElement('strong');mark.className='air-stamp';mark.textContent='Concluído';mark.style.cssText='position:fixed;z-index:1000;top:26%;right:30%;background:var(--vn-up);pointer-events:none';document.body.append(mark);setTimeout(()=>mark.remove(),950)}
+ revealHome(block);
+ const badge=$('.vn-row .just-done',block);
+ if(badge){
+   const list=$('.vn-rows',block);
+   const bottom=badge.parentElement.getBoundingClientRect().bottom-list.getBoundingClientRect().bottom;
+   if(bottom>0)list.scrollTop+=bottom;
+ }
  if(drop&&rect&&html.dataset.motion!=='reduced'&&!html.classList.contains('vn-light')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
    drop.inert=true;drop.setAttribute('aria-hidden','true');
    drop.style.cssText='position:fixed;pointer-events:none;z-index:3;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px';
-   block.append(drop);drop.animate([{transform:'none',opacity:1},{transform:'translateY(64px) rotate(6deg)',opacity:0}],500).finished.then(()=>drop.remove());
+   block.append(drop);drop.animate([{transform:'none',opacity:1},{transform:'translateY(64px) rotate(6deg)',opacity:0}],{duration:parseFloat(getComputedStyle(html).getPropertyValue('--motion-long')),easing:getComputedStyle(html).getPropertyValue('--motion-in')}).onfinish=()=>drop.remove();
  }
- if(prev!==pct&&!matchMedia('(prefers-reduced-motion:reduce)').matches)track.lastElementChild.animate([{transform:'translateX('+prev+'%)'},{transform:'translateX('+pct+'%)'}],{duration:html.dataset.motion==='reduced'||html.classList.contains('vn-light')?0:700,easing:'cubic-bezier(.22,1,.36,1)'});
  const hi=$('#hn-hi');
  hi.textContent='Olá, '+(s.name||'Estudante');
  if(!s.name || s.name==='Estudante'){
@@ -164,6 +189,12 @@ if(drop){const mark=document.createElement('strong');mark.className='air-stamp';
    edit.className='btn sm ghost';edit.dataset.pf='open';edit.textContent='Configurar perfil';
    hi.append(edit);
  }
+ const rest=row.querySelector('button');
+ rest.className='rest-link';
+ rest.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Z"/></svg>');
+ const link=document.createElement('span');
+ link.className='rest-actions';
+ link.append(rest);hi.append(link);
 }
 function render(){
  const s=app.state(),today=date();
@@ -209,12 +240,21 @@ function openList(mode){
  if(!review)$('input',dialog).oninput=e=>fill(e.target.value.trim().toLowerCase());
  dialog.showModal();
 }
-page.addEventListener('click',e=>{
+page.addEventListener('click',async e=>{
  const b=e.target.closest('[data-hn]');if(!b)return;
  if(b.dataset.hn!=='start'){openList(b.dataset.hn);return;}
  const s=app.state(),c=shown;
  if(!c||app.foco.T().active)return;
- depart();
+ if(boardingNow)return;
+ if(!reduced()){
+   boardingNow=true;
+   const stub=b.closest('.vn-stub');
+   stub.classList.add('departing');
+   const tear=stub.getAnimations().find(a=>a.animationName==='astra-tear');
+   try{await tear?.finished} catch{return}
+   finally{boardingNow=false;stub.classList.remove('departing')}
+   if(!b.isConnected||shown!==c||app.foco.T().active||app.state()!==s)return;
+ }
  if(s.ui.editLog){
    // Keep an in-progress log edit intact. Delegate directly to the native start handler.
    const fields=document.createElement('div');fields.hidden=true;
@@ -244,12 +284,6 @@ function activity(){
  a.innerHTML='<h3>Atividade recente</h3>'+(rec.reverse().sort((a,b)=>String(b[0]).localeCompare(String(a[0]))).slice(0,5).map(([d,n,t,p])=>'<button data-a="nav" data-p="'+p+'">'+esc(n)+'<small>'+esc(t)+' · '+short(d||'')+'</small></button>').join('')||'<p>Suas atividades aparecerão aqui.</p>');
  page.append(a);
 }
-function sync(){
- const p=app.state().ui.page;
- html.classList.toggle('hn-home',p==='home');
- if(p==='home'&&!$('#hn'))render();
- if(p==='ind')activity();
-}
 function update(){
  if(!$('#hn')||document.hidden)return;
  if(day!==date())render();
@@ -258,11 +292,13 @@ function update(){
 const asleep=new IntersectionObserver(entries=>{for(const e of entries)e.target.classList.toggle('air-asleep',!e.isIntersecting)});
 function observeAnimations(){
  asleep.disconnect();
- for(const el of document.querySelectorAll('.air-window,#vn-ambient,.as-scene,.fo-scene,.fo-ringw,.ac-ic,.fo-env,.vn-track'))asleep.observe(el)
+ for(const el of document.querySelectorAll('.air-window,.as-scene,.fo-scene,.fo-ringw,.ac-ic,.fo-env,.vn-track'))asleep.observe(el)
 }
 new MutationObserver(observeAnimations).observe(document.querySelector('#focus'),{childList:true});
 new MutationObserver(observeAnimations).observe(page,{childList:true});
 $('.top').insertAdjacentHTML('afterbegin','<div id="hn-hi"></div>');
-new MutationObserver(sync).observe(page,{childList:true});
-sync();observeAnimations();update();setInterval(update,1000);
-})();
+new MutationObserver(()=>{if(app.state().ui.page==='ind')activity()}).observe(page,{childList:true});
+observeAnimations();
+setInterval(update,1000);
+return render;
+};

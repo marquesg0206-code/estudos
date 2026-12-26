@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "ESTUDOS",
-  "short_name": "ESTUDOS",
-  "description": "ESTUDOS: plataforma pessoal de organização, planejamento e acompanhamento da aprendizagem: plano, foco, questões, simulados, redações e flashcards.",
+  "name": "ASTRA",
+  "short_name": "ASTRA",
+  "description": "ASTRA: plataforma pessoal de organização, planejamento e acompanhamento da aprendizagem: plano, foco, questões, simulados, redações e flashcards.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

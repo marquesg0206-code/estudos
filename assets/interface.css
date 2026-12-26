@@ -1,15 +1,15 @@
 /* Reading surfaces use the active theme, including custom and light palettes. */
-.as-resume,.as-collection,.as-sky{--as-tint:color-mix(in srgb,var(--accent) 9%,var(--panel));--as-edge:color-mix(in srgb,var(--accent) 27%,var(--line))}
-.as-resume{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:clamp(18px,3vw,32px);margin:0 0 20px;border:1px solid var(--as-edge);border-radius:20px;background:linear-gradient(110deg,var(--as-tint),var(--panel) 85%);color:var(--ink)}
-.as-resume>div,.as-custom{min-width:0}
-.as-resume h2{font-size:clamp(20px,2.2vw,31px);line-height:1.18;letter-spacing:-.035em;margin:8px 0;text-transform:none;overflow-wrap:anywhere;color:var(--ink)}
-.as-resume .btn{flex-shrink:0;white-space:normal;min-height:42px}
+.as-collection,.as-sky{--as-tint:color-mix(in srgb,var(--accent) 9%,var(--panel));--as-edge:color-mix(in srgb,var(--accent) 27%,var(--line))}
+
+.as-custom{min-width:0}
+
+
 .as-kicker{font-size:11px;line-height:1.45;font-weight:650;letter-spacing:.085em;text-transform:uppercase;margin:0;color:var(--muted)}
 .as-meta,.as-custom p,.as-map-title{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
-.as-marks{display:flex;gap:5px;margin-top:15px;max-width:174px}
-.as-marks i{height:4px;flex:1;background:var(--line);border-radius:4px}
-.as-marks .done{background:var(--accent)}
-.as-marks .current{background:color-mix(in srgb,var(--accent) 50%,var(--line))}
+
+
+
+
 .as-choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0 18px;max-width:680px}
 .as-choice{appearance:none;display:grid;justify-items:center;gap:3px;cursor:pointer;border:1px solid var(--line);border-radius:14px;padding:6px 4px 9px;background:transparent;color:var(--ink);font:inherit;font-size:12px}
 .as-choice[aria-pressed=true],.fo-var[aria-pressed=true]{border-color:var(--accent);background:var(--as-tint);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -44,33 +44,29 @@
 .as-sky g[role=button]{cursor:pointer}
 .as-sky text{font-size:11px;text-anchor:middle;fill:var(--ink);font-weight:bold}
 .as-sky g:is(:focus-visible,:hover) .as-dot{stroke-width:3}
-.as-linked .as-dot{animation:as-star .42s ease-out}
+.as-linked .as-dot{animation:as-star var(--motion-medium) var(--motion-in) }
 @keyframes as-star{from{stroke-width:5}to{stroke-width:1.2}}
 .as-map-title{padding:8px 0;font-weight:600}
 .as-empty-map{display:flex;align-items:center;gap:12px;padding:14px}
 #kn-reference{display:flow-root}
 #as-card-status{display:inline-flex;vertical-align:middle;align-items:center;gap:6px;font-size:13px}
 #as-card-status svg{width:58px}
-.as-lamp{animation:as-arrive .3s ease-out}
-.as-filing,.as-chart{animation:as-place .28s ease-out}
+.as-lamp{animation:as-arrive var(--motion-medium) var(--motion-in) }
+.as-filing,.as-chart{animation:as-place var(--motion-medium) var(--motion-in) }
 @keyframes as-place{from{transform:translateY(-3px);opacity:.65}}
 @keyframes as-arrive{from{opacity:.65}to{opacity:1}}
 .as-step{font-weight:600}
-:is(.as-collection,.as-resume,.kn) :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-html[data-skin="orbita"] #orb-bg :is(.glow,.stars){animation:none!important}
-html[data-skin="orbita"] #orb-bg .noise{opacity:calc(.14 * var(--fx,1))}
-html[data-skin="orbita"] #orb-bg .stars{opacity:calc(.4 * var(--fx,1))}
-html[data-skin="orbita"].orb-enter :is(.main,.side,#orb-rail,#orb-bg .frame),
+:is(.as-collection,.kn) :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+html[data-skin="orbita"].orb-enter :is(.main,.side,#orb-rail),
 html[data-skin="orbita"] #orb-rail.in .orb-card{animation:none}
 html[data-skin="orbita"] :is(.panel,.tile,.orb-card):hover{transform:none}
-html[data-skin="orbita"] #page.pg-in>*,
-html[data-skin="orbita"] #page.pg-in .home-wrap>*{animation:none}
-html[data-skin="orbita"] #page.pg-in{animation:as-arrive .16s ease-out both;animation-delay:var(--el,0ms)}
-.as-choice,.as-resume .btn{transition:background-color .15s,border-color .15s}
+html[data-skin="orbita"] #page.pg-in>*{animation:none}
+html[data-skin="orbita"] #page.pg-in{animation:as-arrive var(--motion-medium) var(--motion-in)  both;animation-delay:var(--el,0ms)}
+.as-choice{transition:background-color var(--motion-fast) var(--motion-in),border-color var(--motion-fast) var(--motion-in)}
 .as-choice:hover{background:var(--as-tint)}
 html[data-motion="reduced"] *,html[data-motion="reduced"] *::before,html[data-motion="reduced"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0ms!important;transition-duration:0ms!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0ms!important;transition-duration:0ms!important;scroll-behavior:auto!important}}
-@media(max-width:640px){.as-resume{align-items:flex-start;flex-direction:column;gap:13px}.as-resume .btn{width:100%}.as-studio{grid-template-columns:1fr;gap:14px}.as-scene{min-height:140px}.as-art{width:130px}.as-choices{gap:4px}.as-choice{font-size:11px;border-radius:10px}}
+@media(max-width:640px){.as-studio{grid-template-columns:1fr;gap:14px}.as-scene{min-height:140px}.as-art{width:130px}.as-choices{gap:4px}.as-choice{font-size:11px;border-radius:10px}}
 html[data-skin="orbita"]:not([data-fx="none"]) :is(.panel.w,.orb-card),
 html[data-skin="orbita"]:not([data-fx="none"]) :is(.panel.w,.orb-card):hover{box-shadow:0 3px 14px rgba(var(--sh-rgb),.09);border-color:var(--line);background:var(--card)}
 html[data-skin="orbita"] .sgm .thumb{box-shadow:inset 0 0 0 1px var(--line);background:color-mix(in srgb,var(--accent) 15%,var(--panel))}
@@ -84,7 +80,7 @@ html[data-skin="orbita"] .btn:not(:disabled):hover{transform:none;box-shadow:ins
 
 @media (prefers-reduced-motion:no-preference){
  html:not([data-motion="reduced"]):not(.ec-no-motion) .as-sky line.as-new-link{
-   stroke-dasharray:1;animation:study-connect .32s ease-out both
+   stroke-dasharray:1;animation:study-connect var(--motion-medium) var(--motion-in)  both
  }
 }
 @keyframes study-connect{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
@@ -105,14 +101,3 @@ html[data-skin="orbita"] .btn:not(:disabled):hover{transform:none;box-shadow:ins
 #page .sgm.many button{flex:1 0 auto;min-height:44px;padding:8px 13px;white-space:nowrap}
 #page .sgm.many button.on{background:var(--sidehover,var(--card));box-shadow:inset 0 0 0 1px var(--line)}
 #page .panel .row{row-gap:10px}
-html[data-family="mare"] #orb-bg .frame:after{
- background:radial-gradient(ellipse at 88% 12%,rgba(var(--glow3),.24),transparent 60%),radial-gradient(ellipse at 12% 85%,rgba(var(--glow1),.26),transparent 56%);
-}
-html[data-family="mare"] #orb-bg .stars{display:none}
-html[data-family="mare"] #page h1,html[data-family="mare"] #page .welcome .wn{
- font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:600;font-size:clamp(2.6rem,5vw,4.6rem);line-height:1.04;letter-spacing:-.035em
-}
-html[data-family="mare"] #page h2{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(1.6rem,3vw,2.15rem);text-transform:none}
-html[data-family="mare"] #page{font-family:"DM Sans",system-ui,sans-serif}
-html[data-family="mare"] #page > .panel.w{padding:clamp(18px,3vw,32px);border-radius:18px}
-html[data-family="mare"] #page > .panel + .panel{margin-top:22px}

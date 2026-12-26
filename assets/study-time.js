@@ -1,4 +1,4 @@
-/* Estudos | Tempo de estudo. Totals follow Foco's editable daily ledger.
+/* ASTRA | Tempo de estudo. Totals follow Foco's editable daily ledger.
    Session history describes intervals, never a second copy of those minutes. */
 (function () {
 'use strict';
@@ -201,7 +201,7 @@ function stageFor(ms) {
   while(stage+1<stageHours.length && ms>=stageHours[stage+1]*3600000) stage++;
   return stage;
 }
-const recordKey='estudos.daily-best.v1';
+const recordKey=window.StudyProfiles.key('estudos.daily-best.v1');
 let best={};
 try {best=JSON.parse(localStorage.getItem(recordKey))||{};} catch {}
 let previousIndex,previousDate,baseHours=0,dailyMs=0,actual=0,preview=null,earned=0,peakStage=0;

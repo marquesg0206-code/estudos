@@ -1,7 +1,7 @@
 /* Os anexos são adicionados sem substituir arquivos locais de mesmo nome. */
 window.EstudosBackup = (() => {
   'use strict';
-  const stores = [['estudos_fc_media','m'],['estudos-materials-v1','pdf']];
+  const stores = [[window.StudyProfiles.key('estudos_fc_media'),'m'],[window.StudyProfiles.key('estudos-materials-v1'),'pdf']];
   function access(i, write, run) {
     const [name,table] = stores[i];
     return new Promise((resolve,reject)=>{

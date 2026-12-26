@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const P=require('../assets/plan.js');
+require('../assets/start.js');
+const build=StudyStart.firstWeek;
+const config={today:'2026-12-25',exam:'2027-02-02',hours:14,limit:150,subjects:'Matemática, Materiais, Língua Portuguesa',known:P.SUBJECTS,colors:['#f00']};
+const week=build(config);
+assert.equal(week.cards.length,7);
+assert.deepEqual(week.topics.map(t=>t.subj),['MAT','MAT1','LP']);
+assert.equal(week.add.length,2);
+assert.ok(week.cards.every(c=>c.min===120&&week.topics.some(t=>t.id===c.topicId)));
+assert.equal(week.cards[6].date,'2026-12-31');
+assert.equal(build({...config,exam:'2026-12-26'}).cards.length,1);
+assert.throws(()=>build({...config,subjects:' '}));
+assert.throws(()=>build({...config,subjects:'Biologia, biologia'}));
+assert.throws(()=>build({...config,exam:config.today}));
+assert.equal(P.buildPlan().cards.length,270);
+console.log('Primeiro acesso OK');
