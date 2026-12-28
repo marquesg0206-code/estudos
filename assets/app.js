@@ -1184,10 +1184,7 @@
       else await $('#focus').requestFullscreen();
     }catch(error){toast('Tela cheia indisponível neste navegador.');}
   });
-  document.addEventListener('fullscreenchange',function(){
-    const b=$('#focus-screen');
-    if(b) b.textContent=document.fullscreenElement?'Sair da tela cheia':'Tela cheia';
-  });
+
   function renderFocus() {
     var m = T(), el = $('#focus'), on = m.active && m.open, f = FO();
     var was = el.classList.contains('on');
@@ -1198,7 +1195,7 @@
     if(brk) mood='rest';
     var ph = brk ? (p.phase === 'ready' ? '<button class="btn" data-t="nextfocus">Iniciar próximo foco</button>' : '<button class="btn" data-t="nextfocus">Pular pausa</button>') : '<button class="btn" data-t="' + (m.running ? 'pause' : 'resume') + '">' + oi(m.running ? 'pause' : 'play') + (m.running ? ' Pausar' : ' Retomar') + '</button>';
     if(m.radar?.ground)ph='<span>Retomada automática</span>';
-    el.innerHTML = sceneHTML(envCur()) + '<div class="fo-top"><button class="fo-btn" data-t="min">' + oi('minimize-2') + ' Sair do imersivo</button><div class="fo-top-r">' + (document.fullscreenEnabled?'<button class="fo-btn" id="focus-screen">'+(document.fullscreenElement?'Sair da tela cheia':'Tela cheia')+'</button>':'') + '<button class="fo-btn" id="ws-focus-toggle" aria-pressed="'+!!f.minimal+'">'+(f.minimal?'Ilustrado':'Minimalista')+'</button><button class="fo-btn" data-t="envnext" title="Mudar o ambiente">' + oi('trees') + ' ' + esc(envInfo(envCur()).n) + '</button></div></div>' +
+    el.innerHTML = sceneHTML(envCur()) + '<div class="fo-top"><button class="fo-btn" data-t="min">' + oi('minimize-2') + ' Sair do imersivo</button><div class="fo-top-r">' + (document.fullscreenEnabled&&!systemFullscreen()?'<button class="fo-btn" id="focus-screen">'+(document.fullscreenElement?'Sair da tela cheia':'Tela cheia')+'</button>':'') + '<button class="fo-btn" id="ws-focus-toggle" aria-pressed="'+!!f.minimal+'">'+(f.minimal?'Ilustrado':'Minimalista')+'</button><button class="fo-btn" data-t="envnext" title="Mudar o ambiente">' + oi('trees') + ' ' + esc(envInfo(envCur()).n) + '</button></div></div>' +
       '<div class="fo-main"><div class="fo-ringw"><div class="air-window" aria-hidden="true"><i></i><i></i></div><div class="fo-char" id="fo-char" data-mood="' + mood + '" data-st="' + stageOf(evoHours()) + '" data-v="' + f.variant + '" data-c="' + f.char + '">' + charHTML(mood) + '</div></div>' +
       '<div class="fo-phase" id="fo-phase">' + esc(phaseLabel()) + '</div><div class="fo-clock" id="fo-time" aria-live="off">00:00</div><div class="fo-progress" id="fo-progress" aria-hidden="true"><span id="fo-progress-fill"></span></div><div class="fo-sub" id="fo-sub"></div>' + (m.topic ? '<div class="fo-topic">' + esc(sj(m.subj).short) + ' · ' + esc(m.topic) + '</div>' : '<div class="fo-topic">' + esc(sj(m.subj).name) + '</div>') +
       '<div class="fo-ctl">' + ph + '<button class="btn ghost" data-t="stop">Encerrar</button>' + (m.running ? '<button class="btn ghost" data-t="stopat">Parei antes</button>' : '') + '</div>' +
@@ -2474,8 +2471,38 @@
   }
   function calm() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (LOOK() && LOOK().motion === 'reduced') || document.documentElement.getAttribute('data-motion') === 'reduced'; }
   function setTop() { var b = $('#themebtn'); if (!b) return; var dk = document.documentElement.getAttribute('data-theme') === 'dark'; b.innerHTML = oi(dk ? 'air-sun' : 'air-moon') + (COMPACT ? '' : (dk ? ' Modo claro' : ' Modo noturno')); b.setAttribute('aria-label', dk ? 'Mudar para o modo claro' : 'Mudar para o modo escuro'); }
+  // O modo iniciado pelo Android não cria um fullscreenElement.
+  const immersiveDisplay = matchMedia('(display-mode: fullscreen)');
+  function systemFullscreen(){
+    return immersiveDisplay.matches && !document.fullscreenElement;
+  }
+  function syncScreenControls(){
+    const button = $('#astra-screen'), focusButton = $('#focus-screen');
+    const active = !!document.fullscreenElement;
+    if(focusButton){
+      focusButton.hidden = systemFullscreen();
+      focusButton.textContent = active ? 'Sair da tela cheia' : 'Tela cheia';
+    }
+    if(!button)return;
+    const system = systemFullscreen();
+    button.disabled = system || (!active && !document.fullscreenEnabled);
+    button.textContent = system ? 'Tela cheia ativa pelo sistema' : active ? 'Sair da tela cheia' :
+      button.disabled ? 'Tela cheia indisponível neste navegador' : 'Entrar em tela cheia';
+  }
+  immersiveDisplay.addEventListener?.('change',syncScreenControls);
+  document.addEventListener('fullscreenchange',syncScreenControls);
   $('#settings').addEventListener('click',function(){
-    openModal('<h3>Configurações</h3><div class="air-config"><label><input id="air-motion" type="checkbox" '+(S.look.motion==='reduced'?'checked':'')+'> Reduzir movimento</label><button class="btn ghost" id="my-account">'+(window.StudyProfiles.owner?'Minha conta':'Minha conta · Visitante')+'</button><button class="btn ghost" id="my-plans">Planos · Gratuito e Pro</button><button class="btn ghost" id="edit-start">Perfil e metas</button><button class="btn ghost" data-pf="open">Editar perfil</button><button class="btn ghost" data-a="export">Exportar dados</button><button class="btn ghost" data-a="import">Importar dados</button><button class="btn ghost" data-a="reset">Restaurar plano</button></div><div class="mact"><button class="btn" data-a="closeModal">Fechar</button></div>');
+    openModal('<h3>Configurações</h3><div class="air-config"><label><input id="air-motion" type="checkbox" '+(S.look.motion==='reduced'?'checked':'')+'> Reduzir movimento</label><button type="button" class="btn ghost" id="astra-screen"></button><button class="btn ghost" id="my-account">'+(window.StudyProfiles.owner?'Minha conta':'Minha conta · Visitante')+'</button><button class="btn ghost" id="my-plans">Planos · Gratuito e Pro</button><button class="btn ghost" id="edit-start">Perfil e metas</button><button class="btn ghost" data-pf="open">Editar perfil</button><button class="btn ghost" data-a="export">Exportar dados</button><button class="btn ghost" data-a="import">Importar dados</button><button class="btn ghost" data-a="reset">Restaurar plano</button></div><div class="mact"><button class="btn" data-a="closeModal">Fechar</button></div>');
+    syncScreenControls();
+    $('#astra-screen').onclick=async function(){
+      try{
+        if(document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen({navigationUI:'hide'});
+        closeModal();
+      }catch(error){
+        this.textContent='Tela cheia bloqueada · Tentar novamente';
+      }
+    };
     $('#my-plans').onclick=()=>{closeModal();StudyPlans.open(()=>S,today(),P.addDays);};
     $('#my-account').onclick=()=>{closeModal();window.EstudosCloud.account();};
     $('#edit-start').onclick=()=>{closeModal();startPreferences(false);};
