@@ -579,6 +579,7 @@
     } else {
       $('#page').innerHTML = FN[S.ui.page]();
     }
+    fcMediaObserver?.disconnect();
     if(S.ui.page==='cards'&&fcUI().view==='study')fcArrange();
     updateBadge(); fcPost(hsl); animPage();
     [].forEach.call(document.querySelectorAll('#page [data-keep]'), function (e, i) { if (keep[i]) e.scrollLeft = keep[i]; });
@@ -2492,6 +2493,17 @@
     button.textContent = system ? 'Tela cheia ativa pelo sistema' : active ? 'Sair da tela cheia' :
       button.disabled ? 'Tela cheia indisponível neste navegador' : 'Entrar em tela cheia';
   }
+  async function toggleAstraScreen(){
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen({navigationUI:'hide'});
+  }
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='F11'||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    // Keep the native browser shortcut when the OS owns fullscreen.
+    if(systemFullscreen()||(!document.fullscreenEnabled&&!document.fullscreenElement))return;
+    event.preventDefault();
+    if(!event.repeat)toggleAstraScreen().catch(()=>toast('Tela cheia indisponível neste navegador.'));
+  });
   immersiveDisplay.addEventListener?.('change',syncScreenControls);
   document.addEventListener('fullscreenchange',syncScreenControls);
   $('#settings').addEventListener('click',function(){
@@ -2499,8 +2511,7 @@
     syncScreenControls();
     $('#astra-screen').onclick=async function(){
       try{
-        if(document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen({navigationUI:'hide'});
+        await toggleAstraScreen();
         closeModal();
       }catch(error){
         this.textContent='Tela cheia bloqueada · Tentar novamente';
@@ -2776,10 +2787,39 @@
       '<span>Espaço · revelar &nbsp; 1–4 · avaliar &nbsp; Esc · sair</span><button class="btn sm ghost" data-f="edit" data-id="'+esc(c.id)+'" title="Editar (E)">Editar</button></div></footer></section>';
   }
 
+  // Compare the actual area of the contained pictures, not their button boxes.
+  let fcMediaObserver;
+  function fcFitImages(media){
+    if(!media.isConnected)return;
+    const images=media.querySelectorAll('img'), count=images.length;
+    if(count<2)return;
+    const w=media.clientWidth,h=media.clientHeight;
+    const gaps=(count-1)*parseFloat(getComputedStyle(media).gap);
+    const area=(width,height)=>{
+      let total=0;
+      for(const img of images){
+        const ratio=img.naturalHeight?img.naturalWidth/img.naturalHeight:1;
+        const size=Math.max(0,Math.min(width/ratio,height));
+        total+=size*size*ratio;
+      }
+      return total;
+    };
+    media.classList.toggle('fc-horizontal',area((w-gaps)/count,h)>area(w,(h-gaps)/count));
+  }
+
   function fcArrange(){
     const face=document.querySelector('#page .fc-flight .fcface');
     if(!face)return;
     const copy=face.querySelector('.fc-copy'), images=Array.from(copy.querySelectorAll('img'));
+    const text=document.createElement('div');
+    text.className='fc-text';
+    if(face.hasAttribute('tabindex')){
+      text.tabIndex=0;
+      text.setAttribute('role','region');
+      text.setAttribute('aria-label',face.getAttribute('aria-label'));
+      face.removeAttribute('tabindex');
+    }
+    copy.before(text);text.append(copy);
     if(!images.length)return;
     const media=document.createElement('div');
     media.className='fc-media';
@@ -2791,8 +2831,16 @@
       button.append(img);media.append(button);
     }
     if(copy.textContent.trim()||copy.querySelector('audio,video,button'))face.classList.add('fc-split');
-    else copy.hidden=true;
+    else text.remove();
     face.append(media);
+    if(images.length>1){
+      fcMediaObserver??=new ResizeObserver(entries=>{
+        for(const entry of entries)fcFitImages(entry.target);
+      });
+      fcMediaObserver.observe(media);
+      // Imported images can receive their IndexedDB URL after the first layout.
+      for(const img of images)img.addEventListener('load',()=>fcFitImages(media),{once:true});
+    }
   }
 
   function fcZoom(img){
