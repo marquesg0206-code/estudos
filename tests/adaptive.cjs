@@ -43,3 +43,22 @@ const rest=analyze(data,today,start,65);
 assert.equal(rest.budget,0);assert.equal(rest.questions,0);
 assert.ok(schedule(rest,today,'2027-02-28',plan.addDays).moves.every(x=>!off[x.day]));
 console.log('Descansos e sequência OK');
+
+const {pendingKind,priority}=EstudosAdaptive;
+const day=n=>plan.addDays(today,n);
+const item=(id,n,imp='media')=>({id,date:day(n),imp,status:'todo',min:45});
+const backlog=[item('old',-10),item('high',-2,'alta'),item('first',-4,'alta')];
+const agenda=[...backlog,item('now',0),item('future',1),
+  {...item('done',-3),status:'done'},{...item('event',-5),event:true}];
+const source=JSON.stringify(agenda);
+assert.deepEqual(agenda.filter(c=>pendingKind(c,today)==='today').map(c=>c.id),['now']);
+assert.deepEqual(agenda.filter(c=>pendingKind(c,today)==='late').sort(priority).map(c=>c.id),['first','high','old']);
+assert.equal(pendingKind(item('now',0),day(1)),'late');
+const distribute=(limit,end,offDays)=>schedule({cards:agenda,limit,off:offDays},today,day(end),plan.addDays);
+const limited=distribute(60,5,{[day(2)]:true});
+assert.deepEqual(limited.moves.map(x=>[x.card.id,x.day]),[['first',day(3)],['high',day(4)]]);
+assert.deepEqual(limited.left.map(c=>c.id),['old']);
+assert.deepEqual(distribute(180,5,{}).moves.map(x=>x.day),[day(2),day(3),day(4)]);
+assert.equal(distribute(60,93,Object.fromEntries(Array.from({length:91},(_,i)=>[day(i+1),true]))).moves[0].day,day(92));
+assert.equal(JSON.stringify(agenda),source);
+console.log('Pendências, prioridade, distribuição e prévia sem mutações OK');

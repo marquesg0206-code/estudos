@@ -20,3 +20,24 @@
 #page .rest-actions:has([aria-pressed=true]){border-radius:18px;background:color-mix(in srgb,#70bca8 14%,transparent);padding:18px}
 #page .rest-day{outline:2px dashed #58ae98;outline-offset:-3px;background:color-mix(in srgb,#70bca8 16%,transparent)}
 #page .rest-day[aria-pressed=true]{outline-style:solid}
+
+/* Notificações do plano */
+.plan-notes {display:flex;flex-direction:column;gap:12px;max-height:76dvh;text-align:left}
+#modal .plan-notes h3,.plan-notes p {margin:0}
+.plan-options {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.plan-options h3{flex:1;min-width:160px}
+.plan-options #plan-limit {width:88px}
+.plan-notes>[data-plan-action=preview]{align-self:flex-start}
+.plan-list {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:5px}
+.plan-list h4 {color:var(--vn-sign);margin:0;padding:12px 0;border-bottom:var(--air-line);font-size:14px}
+.plan-list article {padding:12px 0;border-bottom:1px solid var(--vn-edge)}
+.plan-list article:last-child{border-bottom:0}
+.plan-jump {width:100%;color:inherit;background:none;display:flex;align-items:center;text-align:left;justify-content:space-between;gap:10px;padding:0 0 10px}
+.plan-jump span {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.plan-jump small {font-size:12px;font-weight:450;color:var(--vn-mute)}
+.plan-jump b {font-size:15px}
+.plan-jump svg {width:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8}
+.plan-jump:is(:focus-visible,:hover){color:var(--vn-sign)}
+.plan-list p,.plan-list summary {font-size:13px;line-height:1.5;overflow-wrap:anywhere;padding:6px 0}
+.plan-list summary {font-weight:600;cursor:pointer}
+#page .card.plan-located {outline:3px solid var(--vn-sign)!important;outline-offset:-3px;scroll-margin-block:18px;box-shadow:0 0 18px color-mix(in srgb,var(--vn-sign) 24%,transparent)!important}

@@ -58,19 +58,42 @@
     return {off,resting,ranking,limit,studied,final,budget,review,required,due:due.length,cards,
       next:resting?[]:[...pending.values()].slice(0,3),questions:daysLeft>0&&!resting?Math.ceil(Math.max(0,goal.q-questions)/days):0};
   }
+  function pendingKind(c,today){
+    if(c.event||c.status==='done'||!c.date)return null;
+    return c.date===today?'today':c.date<today?'late':null;
+  }
+  function priority(a,b){
+    return Number(b.imp==='alta')-Number(a.imp==='alta')||
+      a.date.localeCompare(b.date)||(a.order||0)-(b.order||0);
+  }
   function schedule(model,today,exam,addDays){
-    const load=new Map([[today,model.studied]]),moves=[],left=[];
-    for(const c of model.cards)if(c.date>=today)load.set(c.date,(load.get(c.date)||0)+(c.min||60));
+    const load=new Map(),moves=[],left=[];
+    const minutes=c=>Math.max(1,Number(c.min)||60);
+    const pending=model.cards.filter(c=>pendingKind(c,today)==='late').sort(priority);
+    if(!pending.length)return {moves,left};
+    for(const c of model.cards)if(!c.event&&c.status!=='done'&&c.date>today)
+      load.set(c.date,(load.get(c.date)||0)+minutes(c));
     const dates=[];
-    for(let day=today;day<exam&&day<addDays(today,90);day=addDays(day,1))if(!model.off?.[day])dates.push(day);
-    for(const c of model.cards){
-      if(c.date>=today)continue;
-      const cost=c.min||60;
-      const day=dates.find(d=>(load.get(d)||0)+cost<=model.limit);
-      if(!day){left.push(c);continue;}
-      moves.push({card:c,day});load.set(day,(load.get(day)||0)+cost);
+    // Later empty days cannot win against enough earlier empty days.
+    let empty=0;
+    for(let day=addDays(today,1);day<exam;day=addDays(day,1)){
+      if(model.off?.[day])continue;
+      dates.push(day);
+      if(!load.has(day)&&++empty===pending.length)break;
+    }
+    for(const card of pending){
+      let day=null,least=Infinity;
+      const cost=minutes(card);
+      for(const date of dates){
+        const used=load.get(date)||0;
+        if(used<least&&used+cost<=model.limit){day=date;least=used;}
+        if(!least)break;
+      }
+      if(!day){left.push(card);continue;}
+      load.set(day,least+cost);
+      moves.push({card,day});
     }
     return {moves,left};
   }
-  root.EstudosAdaptive={analyze,schedule,streak};
+  root.EstudosAdaptive={analyze,schedule,streak,pendingKind,priority};
 })(typeof window==='undefined'?globalThis:window);

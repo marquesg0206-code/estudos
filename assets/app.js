@@ -264,12 +264,121 @@
       (COMPACT ? '<div class="sel" style="margin-top:5px"><select data-c="day" data-id="' + c.id + '" title="Mover para o dia">' + dayOpts + '</select></div>' : '') + '</div>';
   }
 
+  function pendingPlan(kind,date=today()){
+    return S.cards.filter(c=>EstudosAdaptive.pendingKind(c,date)===kind);
+  }
+  function selectPlanDay(date){
+    S.ui.page='plan'; S.ui.view='days';
+    S.ui.week=weekOf(date); S.ui.day=dowOf(date);
+  }
+  function revealPlan(id){
+    requestAnimationFrame(()=>{
+      if(S.ui.page!=='plan')return;
+      for(const btn of document.querySelectorAll('#page .tabs .on')){
+        const tabs=btn.parentElement;
+        tabs.scrollLeft=btn.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-btn.offsetWidth)/2;
+      }
+      if(id==null)return;
+      const target=Array.from(document.querySelectorAll('#page .card[data-id]')).find(el=>el.dataset.id===String(id));
+      if(!target)return;
+      target.tabIndex=-1;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'center',inline:'nearest',behavior:calm()?'instant':'smooth'});
+      target.classList.add('plan-located');
+      setTimeout(()=>target.classList.remove('plan-located'),3200);
+    });
+  }
+  function planButton(label,action,primary=false){
+    return '<button type="button" class="btn sm'+(primary?'':' ghost')+'" data-plan-action="'+action+'">'+label+'</button>';
+  }
+  function planNotifications(kind,scroll=0){
+    const date=today(),items=pendingPlan(kind,date),late=kind==='late';
+    const row=card=>'<article data-plan-id="'+esc(card.id)+'">'+
+      '<button class="plan-jump" data-plan-action="locate" title="Ver no planejamento"><span><small>'+esc(subjName(card.subj))+' · '+dmy(card.date)+'</small><b>'+esc(card.title)+'</b>'+
+      '<small>'+esc([card.session,(card.min||60)+' min',IMPL[card.imp]].filter(Boolean).join(' · '))+'</small></span>'+oi('chevron-right')+'</button>'+
+      '<div class="plan-options">'+planButton('Estudar agora','study',true)+planButton('Concluir','done')+planButton('Reagendar','move')+'</div></article>';
+    let list='';
+    if(late){
+      const grouped=new Map();
+      for(const c of items.sort(EstudosAdaptive.priority)){
+        if(!grouped.has(c.subj))grouped.set(c.subj,[]);
+        grouped.get(c.subj).push(c);
+      }
+      for(const [subj,cards] of grouped)list+='<h4>'+esc(subjName(subj))+' · '+cards.length+'</h4>'+cards.map(row).join('');
+    }else list=items.sort((a,b)=>a.order-b.order).map(row).join('');
+    openModal('<section class="plan-notes" data-kind="'+kind+'" data-date="'+date+'"><div class="plan-options"><h3>'+(late?'Tópicos atrasados':'Tópicos para hoje')+' · '+items.length+'</h3>'+
+      '<button class="btn sm ghost" data-a="closeModal">Fechar</button></div>'+
+      (late&&items.length?planButton('Redistribuir atrasados','preview',true):'')+
+      '<div class="plan-list">'+(list||'<p class="muted">Nenhum tópico pendente nesta lista.</p>')+'</div></section>');
+    $('.plan-list').scrollTop=scroll;
+  }
+  function planFocus(card){
+    const timer=T();
+    if(timer.active){
+      if(timer.subj!==card.subj||timer.topic!==card.title){
+        openModal('<h3>Sessão em andamento</h3><p>Encerre a sessão atual no Foco antes de começar outro tópico.</p><div class="mact"><button class="btn ghost" data-a="closeModal">Fechar</button>'+planButton('Retomar sessão','resume',true)+'</div>');
+        return;
+      }
+      timer.open=true; closeModal();renderFocus();return;
+    }
+    closeModal();
+    TABS().timer='cron';S.ui.page='timer';render();toTop();
+    const field=$('#z-subjsel');
+    if(!field){toast('Conclua a edição atual antes de iniciar o Foco.');return;}
+    field.value=card.subj;
+    if(field.value!==card.subj){toast('A disciplina não está disponível no Foco.');return;}
+    $('#z-topic').value=card.title;
+    $('#page [data-t=start]').click();
+    if(timer.active&&!timer.open){timer.open=true;renderFocus();}
+  }
+  document.addEventListener('click',event=>{
+    const b=event.target.closest('[data-plan-action]');
+    if(!b)return;
+    const action=b.dataset.planAction;
+    if(action==='today'||action==='late'){planNotifications(action);return;}
+    if(action==='resume'){closeModal();if(T().active){T().open=true;renderFocus();}return;}
+    if(action==='preview'){previewSchedule();return;}
+    const box=b.closest('[data-kind]'),kind=box?.dataset.kind;
+    if(!kind)return;
+    if(action==='back'){planNotifications(kind);return;}
+    const id=b.closest('[data-plan-id]')?.dataset.planId;
+    const card=pendingPlan(kind).find(c=>String(c.id)===id);
+    if(!card){planNotifications(kind);return;}
+    if(action==='locate'){
+      closeModal();selectPlanDay(card.date);save();render();revealPlan(id);return;
+    }
+    if(action==='study'){planFocus(card);return;}
+    if(action==='move'){
+      openModal('<section data-kind="'+kind+'" data-plan-id="'+esc(id)+'"><h3>Reagendar tópico</h3><p>'+esc(subjName(card.subj))+' · '+esc(card.title)+'</p>'+
+        '<label class="f" for="plan-date">Nova data</label><input class="inp" id="plan-date" type="date" required min="'+today()+'" value="'+(kind==='late'?today():P.addDays(today(),1))+'">'+
+        '<div class="mact">'+planButton('Voltar','back')+planButton('Salvar data','save',true)+'</div></section>');
+      return;
+    }
+    const previous={status:card.status,date:card.date,order:card.order};
+    const position=$('.plan-list')?.scrollTop||0;
+    if(action==='done')card.status='done';
+    else if(action==='save'){
+      const input=$('#plan-date');
+      if(!input.reportValidity())return;
+      if(input.value!==card.date){
+        card.order=nextPlanOrder(input.value);card.date=input.value;
+      }
+    }else return;
+    save();
+    if(SAVEERR){Object.assign(card,previous);return;}
+    render();planNotifications(kind,position);
+  });
+  function nextPlanOrder(date){
+    return cardsOfDate(date).reduce((order,c)=>Math.max(order,(Number(c.order)||0)+1),0);
+  }
+
   function pagePlan() {
+    const lastWeek=S.cards.reduce((end,c)=>c.date?Math.max(end,weekOf(c.date)||0):end,Math.max(P.WEEKS-1,weekOf(today())));
     var w = S.ui.week, ws = P.addDays(P.START, w * 7), cw = curWeek();
     var wc = S.cards.filter(function (c) { return weekOf(c.date) === w; });
     var real = wc.filter(function (c) { return !c.event; }), done = real.filter(function (c) { return c.status === 'done'; }).length;
     var tabs = '';
-    for (var i = 0; i < P.WEEKS; i++) {
+    for (var i = Math.max(w-520,Math.min(0,w)); i <= Math.min(w+520,Math.max(w,lastWeek)); i++) {
       var a = P.addDays(P.START, i * 7);
       tabs += '<button class="' + (i === w ? 'on' : '') + '" data-a="week" data-w="' + i + '">' + (i === cw && weekOf(today()) >= 0 && weekOf(today()) < P.WEEKS ? '● ' : '') + 'Sem ' + (i + 1) + '<small>' + ddmm(a) + (i === P.WEEKS - 1 ? ' · Revisão' : '') + '</small></button>';
     }
@@ -677,7 +786,10 @@
     if (a === 'nav') {
       if(t.hasAttribute('href') && (e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)) return;
       e.preventDefault();
-      S.ui.page = t.dataset.p; save(); render(); toTop();
+      if(t.dataset.p==='plan')selectPlanDay(today());
+      else S.ui.page = t.dataset.p;
+      save(); render(); toTop();
+      if(S.ui.page==='plan')revealPlan();
       if(e.detail===0) $('#page').focus({preventScroll:true});
     }
     else if (a === 'day') { S.ui.day = +t.dataset.d; save(); render(); }
@@ -1459,7 +1571,7 @@
   }
   /* ----- helpers de cálculo ----- */
   function weekStart() { return P.addDays(today(), -((new Date().getDay() + 6) % 7)); }
-  function overdue() { var t = today(); return realCards().filter(function (c) { return c.date < t && c.status !== 'done'; }); }
+  function overdue() { return pendingPlan('late'); }
   function paceMin() { var t = today(), a = agg(logsIn(P.addDays(t, -13), t)); return a.min / 14; }
   function subjName(k) { return (SUBJ[k] || {}).name || k; }
   function subjOpts(sel) { return ALLS.map(function (s) { return '<option value="' + s.k + '"' + (sel === s.k ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join(''); }
@@ -1571,29 +1683,73 @@
     }
   });
   let proposed=null;
-  function previewSchedule(){
-    const model=guidance();
-    const {moves,left}=EstudosAdaptive.schedule(model,today(),S.exam,P.addDays);
-    proposed=moves;
-    openModal('<h3>Prévia da redistribuição</h3><p>'+moves.length+' atividades cabem no plano. Outras '+left.length+' ficam nas datas originais. Limite de '+model.limit+' min por dia, considerando a agenda atual.</p>'+
-      (moves.length?'<ol class="move-list">'+moves.map(x=>'<li>'+dmy(x.day)+' · '+esc(x.card.title)+' ('+(x.card.min||60)+' min)</li>').join('')+'</ol>':'<p>Confira o limite diário e a data da prova.</p>')+
-      '<div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button>'+(moves.length?'<button class="btn" data-a="doResched">Aplicar datas</button>':'')+'</div>');
+  function planPreview(limit){
+    const date=today(),model=guidance();
+    model.limit=limit;
+    const {moves,left}=EstudosAdaptive.schedule(model,date,S.exam,P.addDays);
+    const snapshot=JSON.stringify([date,S.exam,limit,moves.map(({card,day})=>[card.id,card.date,card.title,card.subj,card.min,day]),left.map(c=>c.id)]);
+    return {moves,left,limit,snapshot};
+  }
+  function previewSchedule(limit=guidance().limit){
+    proposed=planPreview(limit);
+    const {moves,left}=proposed;
+    const label=c=>esc(subjName(c.subj))+' · '+esc(c.title)+' ('+(Number(c.min)||60)+' min)';
+    const grouped=new Map();
+    for(const {card,day} of moves){
+      if(!grouped.has(day))grouped.set(day,[]);
+      grouped.get(day).push(card);
+    }
+    const rows=[...grouped.keys()].sort().map(day=>{
+      const cards=grouped.get(day);
+      const minutes=[...cardsOfDate(day).filter(c=>!c.event&&c.status!=='done'),...cards].reduce((n,c)=>n+(Number(c.min)||60),0);
+      return '<h4>'+dmy(day)+' · '+minutes+' de '+limit+' min</h4>'+cards.map(c=>'<p>'+label(c)+' · antes '+ddmm(c.date)+'</p>').join('');
+    }).join('');
+    openModal('<section class="plan-notes"><h3>Prévia da redistribuição</h3><div class="plan-options">'+
+      '<label for="plan-limit">Limite diário (min)</label><input class="inp" id="plan-limit" type="number" required min="15" max="720" value="'+limit+'">'+
+      '<button class="btn sm ghost" id="plan-recalculate">Recalcular</button></div>'+
+      '<p>De amanhã até a véspera da prova ('+dmy(S.exam)+'), respeitando a agenda e os dias de descanso.</p>'+
+      '<div id="plan-summary"><b>'+moves.length+' para reagendar · '+left.length+' sem vaga</b></div>'+
+      '<div class="plan-list">'+rows+(left.length?'<details><summary>Permanecem nas datas originais ('+left.length+')</summary>'+left.map(c=>'<p>'+dmy(c.date)+' · '+label(c)+'</p>').join('')+'</details>':'')+'</div>'+
+      '<div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn" data-a="doResched" '+(moves.length?'':'disabled')+'>Aplicar datas</button></div></section>');
+    const input=$('#plan-limit');
+    input.oninput=()=>{
+      $('#modal [data-a=doResched]').disabled=true;
+      $('#plan-summary').textContent='Recalcule a prévia para usar o novo limite.';
+      $('.plan-list').hidden=true;
+    };
+    $('#plan-recalculate').onclick=()=>{if(input.reportValidity())previewSchedule(input.valueAsNumber);};
   }
   function resched(){
-    if(!proposed?.length)return;
-    const current=EstudosAdaptive.schedule(guidance(),today(),S.exam,P.addDays).moves;
-    if(current.length!==proposed.length || current.some((x,i)=>x.card!==proposed[i].card||x.day!==proposed[i].day)){
-      previewSchedule();return;
+    if(!proposed?.moves.length||!$('#plan-limit')?.reportValidity())return;
+    const current=planPreview($('#plan-limit').valueAsNumber);
+    if(current.snapshot!==proposed.snapshot){previewSchedule(current.limit);return;}
+    const previous=PL().undo, undo=Object.create(null),next=new Map();
+    for(const {card,day} of current.moves){
+      const order=next.get(day)??nextPlanOrder(day);
+      next.set(day,order+1);
+      undo[card.id]={date:card.date,order:card.order,movedTo:day};
+      card.date=day;card.order=order;
     }
-    const undo=Object.create(null);
-    proposed.forEach(({card,day},i)=>{
-      undo[card.id]={date:card.date,order:card.order};
-      card.date=day;card.order=1000+i;
-    });
-    proposed=null;PL().undo=undo;save();closeModal();render();toast('Datas atualizadas.');
+    PL().undo=undo;save();
+    if(SAVEERR){
+      for(const {card} of current.moves){card.date=undo[card.id].date;card.order=undo[card.id].order;}
+      PL().undo=previous;return;
+    }
+    proposed=null;closeModal();render();toast('Datas atualizadas. Você pode desfazer em Metas.');
   }
-  function unresched() {
-    var u = PL().undo || {}; S.cards.forEach(function (c) { if (u[c.id]) { c.date = u[c.id].date; c.order = u[c.id].order; } }); PL().undo = null; save();
+  function unresched(){
+    const undo=PL().undo||{},rollback=[];
+    for(const card of S.cards){
+      const old=undo[card.id];
+      if(!old||card.status==='done'||(old.movedTo&&old.movedTo!==card.date))continue;
+      rollback.push({card,date:card.date,order:card.order});
+      card.date=old.date;card.order=old.order;
+    }
+    PL().undo=null;save();
+    if(SAVEERR){
+      for(const {card,date,order} of rollback){card.date=date;card.order=order;}
+      PL().undo=undo;
+    }
   }
   /* ----- projeção ----- */
   function projBlock() {
@@ -1664,7 +1820,7 @@
     var x = b.dataset.x, p = PL(), id = b.dataset.id;
     if (x === 'rvdone') { p.rv.forEach(function (r) { if (r.id === id) r.done = Date.now(); }); save(); setTimeout(render, 220); }
     else if (x === 'resched') previewSchedule();
-    else if (x === 'unresched') { unresched(); render(); toast('Datas restauradas.'); }
+    else if (x === 'unresched') { unresched(); render(); if(!SAVEERR)toast('Datas restauradas.'); }
     else if (x === 'erradd') {
       var s = $('#pe-s').value, t = $('#pe-t').value.trim(), w = $('#pe-w').value, n = $('#pe-n').value.trim(); if (!t && !n) { toast('Escreva o assunto ou uma anotação.'); return; }
       var er = { id: uid('e'), date: today(), subj: s, topic: t, why: w, note: n }; p.errs.push(er); scheduleRv('err', er.id, s, (t || 'Erro') + (n ? ' — ' + n : ''), today(), true); save(); render(); toast('Erro salvo. Revisões em 1, 7 e 30 dias.');
@@ -4248,9 +4404,9 @@ var ONAV={};PAGES.forEach(function(p){ONAV[p[0]]='air-'+p[0]});
     if (rv) notes.push(['mat', 'layers', rv + (rv === 1 ? ' revisão aberta' : ' revisões abertas'), 'Unidades frágeis']);
     var q = fcQueues('', now), due = q.L.length + q.R.length + q.N.length;
     if (due) notes.push(['cards', 'gallery-horizontal-end', due + (due === 1 ? ' flashcard na fila' : ' flashcards na fila'), 'Revisar hoje']);
-    if (day.length - done > 0) notes.push(['plan', 'calendar-days', (day.length - done) + (day.length - done === 1 ? ' tópico para hoje' : ' tópicos para hoje'), 'No planejamento']);
-    var late = S.cards.filter(function (c) { return !c.event && c.date < t && c.status !== 'done'; }).length;
-    if (late) notes.push(['plan', 'clock', late + (late === 1 ? ' tópico atrasado' : ' tópicos atrasados'), 'De dias anteriores']);
+    const dueToday=pendingPlan('today',t).length,late=pendingPlan('late',t).length;
+    if(dueToday)notes.push(['plan','calendar-days',dueToday+(dueToday===1?' tópico para hoje':' tópicos para hoje'),'Ver pendentes','today']);
+    if(late)notes.push(['plan','clock',late+(late===1?' tópico atrasado':' tópicos atrasados'),'Ver por disciplina','late']);
     var rec = S.logs.map(function (l, i) { return { d: l.date, o: i, p: 'timer', ic: 'timer', a: sj(l.subj).short, b: fmt(l.min || 0) + (l.q ? ' · ' + l.q + ' questões' : '') }; });
     ((S.sim || {}).list || []).forEach(function (r) { rec.push({ d: r.date, o: 1e6, p: 'sim', ic: 'clipboard-check', a: simTitle(r), b: r.status === 'done' ? 'Simulado concluído' : 'Simulado em andamento' }); });
     ((S.red || {}).list || []).forEach(function (r) { rec.push({ d: r.date, o: 1e6, p: 'red', ic: 'file-text', a: (r.red && r.red.theme) || 'Redação avulsa', b: r.red && r.red.comp ? 'Redação corrigida' : 'Redação' }); });
@@ -4264,13 +4420,13 @@ var ONAV={};PAGES.forEach(function(p){ONAV[p[0]]='air-'+p[0]});
   function oRailHTML() {
     var x = oRailData(), p = x.day.length ? Math.round(x.done / x.day.length * 100) : 0, wk = x.week.reduce(function (a, b) { return a + b.m; }, 0);
     var tp = x.all ? Math.round(x.dn / x.all * 100) : 0;
-    var item = function (page, ic, a, b) { return '<button class="orb-item" data-a="nav" data-p="' + page + '"><i>' + oi(ic) + '</i><span><b>' + esc(a) + '</b><small>' + esc(b) + '</small></span></button>'; };
+    var item = function (page, ic, a, b, kind) { return '<button class="orb-item" '+(kind?'data-plan-action="'+kind+'" aria-haspopup="dialog"':'data-a="nav" data-p="'+page+'"')+'><i>' + oi(ic) + '</i><span><b>' + esc(a) + '</b><small>' + esc(b) + '</small></span></button>'; };
     var spark = '<p class="orb-muted">Responda questões em dois dias ou mais para ver a curva.</p>';
     if (x.pts.length > 1) spark = '<svg class="orb-spark" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Acertos por dia nos últimos 30 dias"><polyline pathLength="1" points="' + x.pts.map(function (v, i) { return (i * 100 / (x.pts.length - 1)).toFixed(1) + ',' + (38 - v * .36).toFixed(1); }).join(' ') + '"/></svg>';
     return '<section class="orb-card"><h4>' + oi('target') + 'Hoje</h4><div class="orb-today"><div class="orb-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.915" style="stroke:rgba(var(--ac3-rgb),.16)"/>' + (p ? '<circle class="val" cx="18" cy="18" r="15.915" style="stroke:var(--ac2)" stroke-dasharray="' + p + ' 100"/>' : '') + '</svg><span data-count="' + p + '" data-suf="%">' + p + '%</span></div>' +
       '<div class="orb-stat"><b>' + fmt(x.today) + '</b><small>estudadas hoje</small><small>' + x.done + ' de ' + x.day.length + ' tópicos do dia</small></div></div>' +
       '<div class="orb-bars" role="img" aria-label="Minutos por dia nesta semana: ' + x.week.map(function (w) { return Math.round(w.m); }).join(', ') + '">' + x.week.map(function (w) { return '<div class="' + (w.d === x.t ? 'now' : '') + '" title="' + ddmm(w.d) + ' · ' + fmt(w.m) + '"><i class="' + (w.m ? 'v' : '') + '" style="height:' + (x.max ? Math.round(w.m / x.max * 52) : 0) + 'px"></i>' + w.l + '</div>'; }).join('') + '</div><span class="orb-muted" style="margin-top:8px">' + fmt(wk) + ' nesta semana</span></section>' +
-      '<section class="orb-card"><h4>' + oi('bell') + 'Notificações' + (x.notes.length ? '<em>' + x.notes.length + '</em>' : '') + '</h4>' + (x.notes.map(function (n) { return item(n[0], n[1], n[2], n[3]); }).join('') || '<p class="orb-muted">Tudo em dia.</p>') + '</section>' +
+      '<section class="orb-card"><h4>' + oi('bell') + 'Notificações' + (x.notes.length ? '<em>' + x.notes.length + '</em>' : '') + '</h4>' + (x.notes.map(function (n) { return item(n[0], n[1], n[2], n[3], n[4]); }).join('') || '<p class="orb-muted">Tudo em dia.</p>') + '</section>' +
       '<section class="orb-card"><h4>' + oi('clock') + 'Atividade recente</h4>' + (x.rec.map(function (r) { return item(r.p, r.ic, r.a, r.b + ' · ' + ddmm(r.d)); }).join('') || '<p class="orb-muted">Suas sessões, simulados e redações aparecem aqui.</p>') + '</section>' +
       '<section class="orb-card"><h4>' + oi('trending-up') + 'Desempenho</h4><div class="orb-stat"><b' + (x.tot.pct == null ? '' : ' data-count="' + x.tot.pct + '" data-suf="%"') + '>' + (x.tot.pct == null ? '—' : x.tot.pct + '%') + '</b><small>de acertos em ' + x.tot.q + ' questões</small></div>' + spark +
       '<span class="orb-muted">Edital: ' + x.dn + ' de ' + x.all + ' tópicos</span><div class="bar"><i style="width:' + tp + '%"></i></div></section>';
@@ -4337,7 +4493,14 @@ oBuild();
     }
   }
   window.__orb = orbit;
-  setInterval(function () { if (ORB.on && !document.hidden) orbit(); }, 30000);
+  function refreshPlanDate(){
+    if(document.hidden||!ORB.on)return;
+    orbit();
+    const list=document.querySelector('#modal.open:not(.closing) .plan-notes[data-date]');
+    if(list&&list.dataset.date!==today())planNotifications(list.dataset.kind);
+  }
+  setInterval(refreshPlanDate,30000);
+  document.addEventListener('visibilitychange',refreshPlanDate);
   window.addEventListener('resize', function () { if (ORB.on) { oPlaceRail(); oNav(true); } });
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#orb-sys a')) { e.preventDefault(); e.target.click(); } });
   /* V11: coleção ilustrada e fluxo de aprendizagem; dados incluídos no backup existente. */
