@@ -1036,7 +1036,7 @@
        S.sess  histórico de sessões (concluídas/interrompidas)
        S.timer.mode / .pomo / .t0 / .goal  estado da sessão em curso
      ===================================================================== */
-  var FOCO_DEF = { v: 1, char: 'pip', variant: 'brasa', env: 'tema', mode: 'free', goal: 0, autoOpen: true, sound: true, pomo: { focus: 25, short: 5, long: 15, every: 4, auto: false } };
+  var FOCO_DEF = { v: 1, char: 'pip', variant: 'original', env: 'tema', mode: 'free', goal: 0, autoOpen: true, sound: true, pomo: { focus: 25, short: 5, long: 15, every: 4, auto: false } };
   function FO() {
     var f = S.foco && typeof S.foco === 'object' ? S.foco : (S.foco = {});
     for (var k in FOCO_DEF) if (f[k] == null) f[k] = JSON.parse(JSON.stringify(FOCO_DEF[k]));
@@ -1059,6 +1059,7 @@
     { h: 350, n: 'Lendário', d: 'Uma trajetória que inspira.' }
   ];
   var VARIANTS = {
+    original: { n: 'Original', h: 0, c1: '#46AC76' },
     brasa: { n: 'Brasa', h: 0, c1: '#F28C4A', c2: '#D96A2B', c3: '#FFE0B8', acc: '#E5484D', g: '#FFB36B' },
     musgo: { n: 'Musgo', h: 10, c1: '#5FBF7A', c2: '#3E9A5A', c3: '#E3F6DD', acc: '#F2C14E', g: '#8FE3A8' },
     nevoa: { n: 'Névoa', h: 40, c1: '#6C8CF2', c2: '#4A68D0', c3: '#E3E9FF', acc: '#F2A65A', g: '#A9BFFF' },
@@ -1074,10 +1075,10 @@
   function stageOf(h) { var i = 0; STAGES.forEach(function (s, k) { if (h >= s.h) i = k; }); return i; }
   function variantOk(id, h) { return VARIANTS[id] && h >= VARIANTS[id].h; }
 
-  /* ---------- personagem original "Pip" (SVG próprio, sem imagens de terceiros) ---------- */
-  var PIPN = 0;
-
-  function charHTML(){companionMotion();return '<span class="crew-code">'+COMP[companionCurrent()].n+'</span>';}
+  function portraitHTML(key,alt){
+    return '<img src="assets/crew/'+key+'.png" decoding="async" alt="'+alt+'">';
+  }
+  function charHTML(){companionMotion();var k=companionCurrent();return '<span class="crew-code">'+portraitHTML(k,COMP[k].n)+'</span>';}
 /* ---------- ambientes do modo imersivo (CSS/SVG próprios) ---------- */
   var ENVS = [
     { k: 'tema', n: 'Tema atual', h: 0 }, { k: 'noite', n: 'Noite com luz suave', h: 0 }, { k: 'mesa', n: 'Mesa minimalista', h: 0 },
@@ -4577,7 +4578,7 @@ oBuild();
     var choices = Object.keys(COMP).map(function (k) {
       var portrait = ['Comandante','Navegador','Comissária','Controle','Técnico'][Object.keys(COMP).indexOf(k)];
       return '<button type="button" class="as-choice" data-comp="' + k + '" aria-pressed="' + (k === key) +
-        '"><span aria-hidden="true">' + portrait + '</span><b>' + COMP[k].n + '</b></button>';
+        '">' + portraitHTML(k,'') + '<span aria-hidden="true">' + portrait + '</span><b>' + COMP[k].n + '</b></button>';
     }).join('');
     var envs = ENVS.map(function (e) {
       return '<option value="' + e.k + '"' + (env === e.k ? ' selected' : '') + (h < e.h ? ' disabled' : '') + '>' + e.n + (h < e.h ? ' · ' + e.h + ' h' : '') + '</option>';

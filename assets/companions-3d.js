@@ -1,5 +1,5 @@
-/* Renderer for the five procedural meshes. One canvas is shared between
-   the collection and the timer. Keep the call sign in place until the first frame. */
+/* One shared canvas for the collection, timer and celebration. The transparent
+   portrait remains visible until the model or fallback video is ready. */
 (function () {
 'use strict';
 const meshURL = new URL('./companion-mesh.js', document.currentScript.src);
@@ -33,15 +33,60 @@ function createRenderer(gl) {
     gl.attachShader(program,s);
     gl.deleteShader(s);
   }
-  shader(gl.VERTEX_SHADER,`layout(location=0) in vec3 pos;layout(location=1) in vec3 nor;layout(location=2) in vec4 color;
-uniform float center;uniform vec4 view,q;uniform vec3 loc,scale,tint;out vec3 n,c;out float h;
-vec3 turn(vec3 p){float a=cos(view.x),b=sin(view.x),d=cos(view.y),e=sin(view.y);float z=p.z*a-p.x*b;return vec3(p.x*a+p.z*b,p.y*d-z*e,z*d+p.y*e);}
+  shader(gl.VERTEX_SHADER,`layout(location=0) in vec3 pos;
+layout(location=1) in vec3 nor;
+layout(location=2) in vec4 color;
+uniform float center,gloss;
+uniform vec4 q,pose,action;
+uniform vec3 loc,tint;
+uniform vec2 camera;
+out vec3 n,c;
+out float h;
+mat2 spin(float a){float x=cos(a),y=sin(a);return mat2(x,y,-y,x);}
 vec3 rotate(vec3 p){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}
-void main(){vec3 v=(rotate(pos)+loc)*scale;h=v.y;v.y-=center;vec3 f=turn(v);gl_Position=vec4(f.xy*view.zw,-f.z*.29,1.);n=turn(rotate(nor)/scale);c=color.rgb;
- if(tint.r>=0. && c.g>1.45*c.r && c.g>1.12*c.b) c=mix(c,tint*c.g/.48,.95);
+vec3 crew(vec3 p){
+ int tag=int(round(color.a*255.)),joint=tag&15;
+ float phase=pose.x,id=pose.y,blink=pose.z,breath=pose.w;
+ if(tag>=16 && tint.x>=0.){
+  vec3 dye=pow(tint,vec3(.454545));
+  c=clamp(dye*c.g/.73+vec3(max(c.r-.46,0.)*.44),0.,1.);
+ }
+ if(joint==1||joint==5||joint==6||joint==8){
+  if(joint==6||joint==8){
+   float line=id==4.?173.:(id>=2.?181.:184.);
+   float tilt=id==0.?-.064:id==1.?.045:id==2.?.035:id==3.?-.031:.022;
+   float base=line+(p.x-260.)*tilt,dx=abs(p.x-260.)-71.;
+   p.y=mix(p.y,base+.08*(p.y-base)+1.+.006*dx*dx,blink);
+   p.z+=blink*(joint==8?-32.:5.);
+  }
+  if(joint==5)p.x+=sin(phase*3.)*.16*(70.-p.y);
+  p.xy=spin(action.x)*(p.xy-vec2(260.,186.))+vec2(260.,186.);
+  p.yz=spin(-action.y)*(p.yz-vec2(186.,0.))+vec2(186.,0.);
+  p.y-=breath*295.;
+ }else if(joint==4){
+  p.xy+=clamp((p.x-345.)/145.,0.,1.)*vec2(6.*sin(2.*phase),14.*sin(phase));
+ }else if(joint!=7){
+  float lift=7.*max(0.,sin(phase*2.));
+  if(joint==2){
+   float a=(412.-p.y)/124.;
+   p+=vec3(action.z*(1.-.62*a),action.w+a*3.*sin(phase*4.),lift-action.z*.24+action.w*.27);
+  }else if(joint==3){
+   float w=clamp((p.z-93.)/85.,0.,1.)*clamp((p.y-305.)/70.,0.,1.);
+   p+=w*vec3(action.z*.69,action.w,lift);
+  }
+  p.y-=(p.y<300.?480.-p.y:180.)*breath;
+ }
+ return vec3(p.x-260.,500.-p.y,p.z)/160.;
+}
+void main(){
+ c=color.rgb;n=rotate(nor);
+ vec3 v;
+ if(gloss>1.5)v=crew(pos);else v=rotate(pos)+loc;
+ h=v.y;
+ gl_Position=vec4(v.x*camera.x,(v.y-center)*camera.x+camera.y,-v.z*.29,1.);
 }`);
 shader(gl.FRAGMENT_SHADER,`precision highp float;in vec3 n,c;in float h;out vec4 frag;uniform float gloss;
-void main(){vec3 N=normalize(n);vec3 L=normalize(vec3(-.54,.78,.63));float d=dot(N,L);
+void main(){if(gloss>1.5){frag=vec4(c,1.);return;}vec3 N=normalize(n);vec3 L=normalize(vec3(-.54,.78,.63));float d=dot(N,L);
 float rim=pow(max(0.,dot(N,normalize(vec3(.75,.42,-.55)))),2.);
 float spec=pow(max(0.,dot(normalize(L+vec3(0,0,1)),N)),mix(25.,88.,gloss));
 vec3 col=c*(vec3(.44,.445,.53)+vec3(.71,.68,.615)*pow(max(0.,(d+.27)/1.27),1.55)+vec3(.15,.13,.14)*max(0.,-N.y)+vec3(.48,.50,.67)*rim);
@@ -52,8 +97,8 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   gl.enable(gl.DEPTH_TEST);
-  gl.enable(gl.CULL_FACE);
-  const U = Object.fromEntries('view q loc scale gloss tint center'.split(' ').map(k=>[k,gl.getUniformLocation(program,k)]));
+  gl.disable(gl.CULL_FACE);
+  const U = Object.fromEntries('camera pose action q loc gloss tint center'.split(' ').map(k=>[k,gl.getUniformLocation(program,k)]));
   const buffers = [], arrays = [];
   let nodes = [];
   function clear() {
@@ -76,6 +121,7 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
         arrays.push(vao);
         gl.bindVertexArray(vao);
         p.attributes.forEach((values,i)=>{
+          if(!values)return;
           buffer(gl.ARRAY_BUFFER,values);
           gl.enableVertexAttribArray(i);
           gl.vertexAttribPointer(i,i===2?4:3,i===2?gl.UNSIGNED_BYTE:gl.FLOAT,i===2,0,0);
@@ -87,35 +133,33 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
   }
   function render(state,t,now) {
     const {key,mood,progress,animate,tint,bpm,stage} = state;
-    const rest = mood==='rest', study = animate && !rest;
-    const breath = .011*(1-cos(t*PI/2));
-    const beat = (now-beatOrigin)*bpm*PI/30000;
-    const swing = sin(t*1.28);
-    const gesture = (start,duration,cycle) => {
-      const u = (t%cycle-start)/duration;
-      return study && u>0 && u<1 ? sin(PI*u)**2 : 0;
-    };
-    const adjust = gesture(5.4,1.7,9);
-    const hug = rest ? 1 : gesture(2.5,3.4,8);
-    const face = rest?'Sono':stage===5||mood==='done'?'Estrelas':stage===2?'Sorriso':stage>=3?'Foco':progress>=1?'Estrelas':progress>=.5 || mood==='idle'?'Sorriso':'Foco';
-    const yaw = (key==='pip'||key==='atlas'?.13:-.18) + .026*swing;
+    const rest=mood==='rest',done=mood==='done',id=[...allowed].indexOf(key);
+    const phase=(t%4)*PI/2,beat=(now-beatOrigin)*bpm*PI/30000;
+    const cycle=.5-.5*cos(phase);
+    const blink=rest?1:Math.max(0,1-(((t%4)/4-.39-.047*id)/.033)**2)**2;
+    const nod=animate&&key==='nox'&&mood==='run'?.038*(1-cos(beat)):0;
+    const roll=rest?.09:[.071,-.066,.085,-.078,.052][id]*cycle+.01*sin(phase*2)+nod*.4;
+    const pitch=rest?.09:.054*cycle+nod;
+    const write=animate&&!rest&&!done;
+    const jump=done&&animate?.068*(1-cos(phase*4)):0;
     gl.viewport(0,0,gl.canvas.width,gl.canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const zoom=stage>=4?.447:stage>=3?.49:stage>=1?.525:.564;
-    gl.uniform1f(U.center,stage>=4?1.95:stage>=3?1.78:1.52);
-    gl.uniform4f(U.view,yaw,.082,zoom,zoom);
+    gl.uniform4f(U.pose,phase,id,blink,animate?.0065*sin(phase*2-.33*id):0);
+    gl.uniform4f(U.action,roll,pitch,write?-10+10*cos(phase*2)+2*sin(phase*11):0,
+        write?-2.5*sin(phase*(10+id))+2*sin(phase*2):0);
+    const zoom=stage>=4?.439:stage>=3?.493:stage>=1?.539:done?.55:320/549;
+    gl.uniform1f(U.center,stage>=4?1.99:stage>=3?1.8:245.5/160);
+    gl.uniform2f(U.camera,zoom,jump);
     gl.uniform3fv(U.tint,tint);
-    gl.uniform3f(U.scale,1-.26*breath,1+breath,1-.26*breath);
     function draw(index,parentP,parentQ) {
       const {name,position,parts,children} = nodes[index];
       let p = position, q = identity;
       switch(name) {
-        case 'Caneta': q=axis(2,study?.066*sin(t*4):0);break;
         case 'Nota': if(stage!==1)return;break;
         case 'Livros': if(stage<2)return;break;
         case 'Livros altos': if(stage<4)return;break;
         case 'Atento': if(rest || (stage!==1 && stage!==3 && stage!==4))return;break;
-        case 'Animado': if(rest || (stage!==2 && stage!==5))return;break;
+        case 'Animado': if(rest || (!done && stage!==2 && stage!==5 && !(key==='pixel'&&progress>=1)))return;break;
         case 'Fogo': case 'Fogo alto':
           if(rest || stage<3 || (stage===3)!==(name==='Fogo'))return;
           q=axis(2,.09*sin(t*4));break;
@@ -124,46 +168,8 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
           if(rest || stage<4)return;
           p=plus(p,[0,.08*sin(t*3+(name==='Centelhas'?0:2)),0]);break;
         case 'Aura': if(stage!==5)return;break;
-        case 'Cabeca e fones': {
-          const nod = study ? .5-.5*cos(beat) : 0;
-          q = product(axis(2,rest?.12:.034*swing+(study?.067*sin(beat*.5):0)),axis(0,rest?.15:.083*nod));
-          p = plus(p,[0,-.039*nod,0]);
-          break;
-        }
         case 'Cabeca':
-          q = product(axis(2,rest?.095:.037*swing + .075*hug),axis(0,rest?.13:.063*hug+.06*adjust));
-          break;
-        case 'Cauda':
-          q = axis(2,(rest?.028:.14)*sin(t*(key==='lumi'?2.35:1.4)));
-          break;
-        case 'Leitura':
-          p = plus(p,[0,.123*hug,-.076*hug]);
-          q = axis(0,-.105*hug);
-          break;
-        case 'Livro aberto': q = axis(0,.05*swing); break;
-        case 'Folha': {
-          const u = (t%7-2)/1.36;
-          if (!study || u<=0 || u>=1) return;
-          q = product(axis(0,-.31*sin(PI*u)),axis(1,-PI*(.5-.5*cos(PI*u))));
-          break;
-        }
-        case 'Oculos':
-          p = plus(p,[0,.084*adjust,.025*adjust]);
-          q = axis(2,.046*adjust);
-          break;
-        case 'Asa':
-          p = plus(p,[-.17*adjust,1.207*adjust,.04*adjust]);
-          break;
-        case 'Lapis': {
-          const writing = study && (t%9)<5.4;
-          q = axis(2,writing?.096*sin(10*t):.2);
-          p = plus(p,writing?[.15*sin(2.7*t),.054*sin(10*t),0]:[.156,.046,0]);
-          break;
-        }
-        case 'Caderno': q = axis(2,.09*swing); break;
-        case 'Foco': case 'Sorriso': case 'Sono': case 'Estrelas':
-          if (name!==face) return;
-          break;
+          q=axis(2,-roll); p=plus(p,[0,-pitch*.8,0]);break;
       }
       const worldP = plus(parentP,rotate(p,parentQ)), worldQ = product(parentQ,q);
       gl.uniform4fv(U.q,worldQ);
@@ -171,7 +177,7 @@ col*=.73+.27*smoothstep(0.,.27,h);frag=vec4(pow(col,vec3(.454545)),1.);}`);
       for (const part of parts) {
         gl.uniform1f(U.gloss,part.material);
         gl.bindVertexArray(part.vao);
-        gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,0);
+        gl.drawElements(gl.TRIANGLES,part.count,part.material===2?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);
       }
       for (const child of children) draw(child,worldP,worldQ);
     }
@@ -183,6 +189,52 @@ let canvas, engine, host, state, pending, model, observer;
 let lost = false, unavailable = false, visible = true;
 let frame = 0, last = 0, elapsed = 0, beatOrigin = 0;
 let lastTap = 0, taps = [], failed = '', retryAfter = 0;
+// Share one decoder. Keep the transparent still until the first frame is ready.
+let video,videoHost,opaque=false;
+function detachVideo(){
+  video?.pause();
+  video?.remove();
+  videoHost?.classList.remove('ec-video');
+  videoHost=null;
+}
+function fallback(){
+  if(opaque||!host||!state||!motion()||state.mood==='rest'||state.mood==='done'){
+    detachVideo();return;
+  }
+  if(!video){
+    video=document.createElement('video');
+    video.className='ec-model';
+    video.setAttribute('aria-hidden','true');
+    video.loop=video.muted=video.playsInline=true;
+    video.addEventListener('playing',()=>{
+      if(!videoHost||!video.videoWidth)return;
+      // Some decoders ignore the VP9 alpha plane. Prefer the PNG to a black box.
+      try{
+        const probe=document.createElement('canvas');
+        probe.width=probe.height=1;
+        const ctx=probe.getContext('2d');
+        ctx.drawImage(video,0,0,1,1,0,0,1,1);
+        opaque=ctx.getImageData(0,0,1,1).data[3]!==0;
+      }catch{opaque=true;}
+      if(opaque)detachVideo();
+      else videoHost.classList.add('ec-video');
+    });
+    video.addEventListener('error',()=>{failed=video.dataset.key;detachVideo();});
+  }
+  if(video.dataset.key===state.key&&video.error)return;
+  if(video.dataset.key!==state.key){
+    detachVideo();
+    video.dataset.key=state.key;
+    video.src=new URL('crew/'+state.key+'.webm',meshURL).href;
+  }
+  if(videoHost!==host||!video.isConnected){
+    detachVideo();
+    videoHost=host;
+    host.append(video);
+  }
+  if(document.hidden||!visible)video.pause();
+  else if(video.paused)video.play().catch(e=>{if(e.name!=='AbortError')detachVideo();});
+}
 function motion() {
   return state.motion && !media.matches && document.documentElement.dataset.motion!=='reduced';
 }
@@ -192,6 +244,7 @@ function stop() {
   last = 0;
 }
 function hide() {
+  detachVideo();
   stop();
   if (canvas) canvas.remove();
   if (host) host.classList.remove('ec-rendered');
@@ -199,18 +252,19 @@ function hide() {
 function tick(now) {
   frame = 0;
   if (!host || !host.isConnected || document.hidden || !visible || lost || model!==state.key) return;
-  const animate = motion() && (state.mood==='run' || state.mood==='done');
-  if (!last || now-last>=15 || !animate) {
+  const animate = motion();
+  if (!last || now-last>=31 || !animate) {
     if (last && animate) elapsed += Math.min(.12,(now-last)/1000);
     last = now;
     try {
       state.animate = animate;
+      if(videoHost)detachVideo();
       engine.render(state,animate?elapsed:0,now);
       if (canvas.parentNode!==host) host.appendChild(canvas);
       host.classList.add('ec-rendered');
     } catch (err) {
       hide();
-      unavailable = true;
+      unavailable = true;fallback();
       console.warn('Prévia 3D indisponível',err);
       return;
     }
@@ -219,37 +273,38 @@ function tick(now) {
 }
 function refresh() {
   stop();
+  if (host && (lost||unavailable||failed===state.key)){fallback();return;}
   if (host && !document.hidden && visible && !lost && model===state.key) frame = requestAnimationFrame(tick);
 }
 function init() {
   canvas = document.createElement('canvas');
   canvas.className = 'ec-model';
   canvas.setAttribute('aria-hidden','true');
-  canvas.width = canvas.height = 448;
+  canvas.width = canvas.height = lite?448:640;
   const gl = canvas.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'low-power'});
   if (!gl) { unavailable = true; return; }
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();
     lost = true;
     hide();
-    model = null;
+    model = null;fallback();
     if (pending) pending.abort();
     pending = null;
   });
   canvas.addEventListener('webglcontextrestored',()=>{
     lost = false;
     try { engine = createRenderer(gl); if (host) update(host,state); }
-    catch { unavailable = true; }
+    catch { unavailable = true;fallback(); }
   });
   engine = createRenderer(gl);
-  if ('IntersectionObserver' in window) {
-    observer = new IntersectionObserver(entries=>{
-      for (const entry of entries) if (entry.target===host) {
-        visible = entry.isIntersecting;
-        refresh();
-      }
-    });
-  }
+}
+if ('IntersectionObserver' in window) {
+  observer=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.target===host){
+      visible=entry.isIntersecting;
+      refresh();
+    }
+  });
 }
 // Only keep the last CPU mesh. Returning from the timer reuses it.
 let recentKey, recentMesh;
@@ -261,7 +316,7 @@ async function request(key) {
     if (key!==recentKey) {
       worker = new Worker(meshURL);
       const mesh = await new Promise((resolve,reject)=>{
-        worker.onmessage = e=>resolve(e.data);
+        worker.onmessage = e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);
         worker.onerror = reject;
         controller.signal.onabort = ()=>reject(new Error('Cancelado'));
         worker.postMessage(key);
@@ -279,13 +334,12 @@ async function request(key) {
     if (controller===pending && !controller.signal.aborted) {
       failed = key;
       retryAfter = performance.now()+60000;
-      hide();
+      hide();fallback();
       console.warn('Modelo 3D indisponível',err);
     }
   } finally { worker?.terminate(); if (controller===pending) pending = null; }
 }
 function update(target,next) {
-  if (unavailable) return;
   if (!next || !allowed.has(next.key)) target = null;
   if (!target && !host) return;
   const changed = target!==host, switchModel = !state || !next || next.key!==state.key;
@@ -305,17 +359,19 @@ function update(target,next) {
     }
   }
   state = next;
-  if (!host || lost) return;
+  if (!host) return;
+  if (changed || switchModel) observer?.observe(host);
+  if(typeof DecompressionStream!=='function')unavailable=true;
+  if(unavailable||lost){fallback();return;}
   if (!engine) {
     try { init(); } catch { unavailable = true; }
-    if (unavailable) return;
+    if (unavailable) {fallback();return;}
   }
-  if (changed || switchModel) observer?.observe(host);
   if (model===state.key) {
     if (redraw || canvas.parentNode!==host) refresh();
   } else if (!pending && (failed!==state.key || performance.now()>=retryAfter)) {
     request(state.key);
-  }
+  } else if(failed===state.key)fallback();
 }
 function tap() {
   const now = performance.now(), delta = now-lastTap;
@@ -338,7 +394,10 @@ function mount() {
   const style = document.createElement('style');
   style.textContent = `
 .ec-model{display:block;width:100%;height:auto;aspect-ratio:1;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(11,13,28,.19))}
-.ec-rendered>.crew-code{display:none}
+.ec-rendered>.crew-code,.ec-video>.crew-code,video.ec-model:not(.ec-video>video){display:none}
+.as-choice>img{display:block;width:min(100%,76px);aspect-ratio:1;object-fit:contain}
+.crew-code>img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
+html[data-family][data-skin] .ec-video>.crew-code{display:none}
 .ec-tempo{display:flex;align-items:center;gap:9px;margin-top:12px;flex-wrap:wrap;font-size:12px}
 #focus .ec-tempo{margin:0;justify-content:center}
 .ec-tempo button{font-size:12px;padding:6px 11px;touch-action:manipulation}
@@ -349,7 +408,7 @@ function mount() {
   const prefKey = window.StudyProfiles.key('estudos.companions3d.v1');
   let enabled = true, bpm = 90, timer = 0;
   const artwork = new MutationObserver(records=>{
-    if (records.some(r=>Array.from(r.removedNodes).includes(canvas))) sync();
+    if (records.some(r=>Array.from(r.removedNodes).some(n=>n===canvas||n===video))) sync();
   });
   try {
     const saved = JSON.parse(localStorage.getItem(prefKey));
@@ -379,7 +438,7 @@ function mount() {
     artwork.disconnect();
     const collection = page.querySelector('.as-studio');
     const immersive = focus.classList.contains('on');
-const hero=page.querySelector('#fo-hchar'),celebration=document.querySelector('#modal .ec-celebrate');
+    const hero=page.querySelector('#fo-hchar'),celebration=document.querySelector('#modal .ec-celebrate');
 if (!collection && !immersive && !hero && !celebration) {
       clearInterval(timer); timer = 0;
       update(null,null);
@@ -390,18 +449,9 @@ if (!collection && !immersive && !hero && !celebration) {
     const pomo = m.mode==='pomo' && m.pomo;
     const mood = celebration?'done':!m.active ? 'idle' : m.running && (!pomo || pomo.phase==='focus') ? 'run' : 'rest';
 
-const target = celebration || (immersive ? (f.minimal ? null : focus.querySelector('#fo-char')) : collection?.querySelector('.as-art') || hero);
+    const target = celebration || (immersive ? (f.minimal ? null : focus.querySelector('#fo-char')) : collection?.querySelector('.as-art') || hero);
     if (collection) {
       const motionBox = collection.querySelector('#ec-motion')?.closest('label');
-
-
-
-
-
-
-
-
-
       tempo(motionBox,enabled && !unavailable && key==='nox');
     }
     tempo(focus.querySelector('#fo-phase'),enabled && !unavailable && key==='nox' && !f.minimal && mood==='run');
@@ -411,8 +461,8 @@ const target = celebration || (immersive ? (f.minimal ? null : focus.querySelect
     if (!enabled || !target) { update(null,null); return; }
     artwork.observe(target,{childList:true});
     let tint = [-1,0,0], progress = 0;
-    if (key==='pip' && f.variant!=='musgo') {
-const color=api.VARIANTS[f.variant]?.c1;
+    if (key==='pip' && f.variant!=='original') {
+      const color=api.VARIANTS[f.variant]?.c1;
       if (/^#[0-9a-f]{6}$/i.test(color)) tint = color.slice(1).match(/../g).map(x=>(parseInt(x,16)/255)**2.2);
     }
     if (track) {
@@ -421,14 +471,16 @@ const color=api.VARIANTS[f.variant]?.c1;
     }
     const stage=window.StudyStages?.current||0;
     if(stage>Number(target.dataset.dailyStage)&&state&&motion()){
- target.classList.add('crew-up');setTimeout(()=>target.classList.remove('crew-up'),800);
-}
-target.dataset.dailyStage=stage;
+      target.classList.add('crew-up');
+      setTimeout(()=>target.classList.remove('crew-up'),800);
+    }
+    target.dataset.dailyStage=stage;
     update(target,{key,tint,stage,motion:f.companionMotion!==false,bpm,progress,mood});
   }
   window.addEventListener('study-stage',sync);
   const observer = new MutationObserver(sync);
-observer.observe(page,{childList:true});observer.observe(document.querySelector('#modal'),{childList:true});
+  observer.observe(page,{childList:true});
+  observer.observe(document.querySelector('#modal'),{childList:true});
   observer.observe(focus,{childList:true,attributes:true,attributeFilter:['class']});
   document.addEventListener('change',e=>{ if (e.target.id==='ec-motion') queueMicrotask(sync); });
   sync();
