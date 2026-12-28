@@ -200,6 +200,7 @@
     S.ui.week=Math.max(0,Math.min(S.ui.week||0,P.WEEKS-1));
   }
   function load() {
+    FCS={show:false,id:null};FCUNDO=null;
     var raw = null;
     try { raw = localStorage.getItem(LS); } catch (e) {}
     if (raw) { try { S = JSON.parse(raw); } catch (e) { S = null; } }
@@ -565,6 +566,7 @@
     const url='#/'+routes[S.ui.page];
     if(location.hash!==url) history.pushState(null,'',url);
     document.title=PAGES.find(p=>p[0]===S.ui.page)[1]+' · ASTRA';
+    document.documentElement.classList.toggle('fc-immersive',S.ui.page==='cards'&&fcUI().view==='study');
     var keep = [].map.call(document.querySelectorAll('#page [data-keep]'), function (e) { return e.scrollLeft; });
     var short = { home: 'Início', plan: 'Plano', cycles: 'Ciclos', subjects: 'Matérias', stats: 'Números', time: 'Tempo', timer: 'Foco', qs: 'Questões', cards: 'Cards', ind: 'Análise', mat: 'Materiais', sim: 'Simulados', red: 'Redação', plus: 'Metas' };
     $('#nav').innerHTML = PAGES.map(function (p) { return '<a href="#/' + routes[p[0]] + '" ' + (S.ui.page===p[0]?'aria-current="page" ':'') + 'class="' + (S.ui.page === p[0] ? 'on' : '') + '" data-a="nav" data-p="' + p[0] + '">' + ico(p[2]) + (COMPACT ? short[p[0]] : p[1]) + '</a>'; }).join('');
@@ -577,6 +579,7 @@
     } else {
       $('#page').innerHTML = FN[S.ui.page]();
     }
+    if(S.ui.page==='cards'&&fcUI().view==='study')fcArrange();
     updateBadge(); fcPost(hsl); animPage();
     [].forEach.call(document.querySelectorAll('#page [data-keep]'), function (e, i) { if (keep[i]) e.scrollLeft = keep[i]; });
     updateTop(); if (window.__tui) window.__tui(); if (window.__lazy) window.__lazy();
@@ -1624,7 +1627,7 @@
     var sch = {}; p.rv.forEach(function (r) { if (r.kind === 'err') sch[r.ref] = 1; });
     var list = '<div class="panel w"><h3 style="margin:0 0 10px">Meus erros <span class="muted" style="font-weight:500;font-size:13px">· ' + L.length + '</span></h3>' + (L.slice(0, 40).map(function (x) {
       return '<div class="lcard"><div class="t"><span>' + esc(subjName(x.subj)) + (x.topic ? ' · ' + esc(x.topic) : '') + '</span><span class="muted">' + dmy(x.date) + '</span></div>' + (x.note ? '<div class="muted" style="font-size:12px;margin:2px 0 6px">' + esc(x.note) + '</div>' : '') + '<div class="row" style="gap:8px"><select class="inp" style="max-width:220px" data-xc="errwhy" data-id="' + x.key + '" data-src="' + x.src + '">' + wo(x.why) + '</select>' +
-        (sch[x.key] ? '<span class="muted" style="font-size:12px">Revisão agendada</span>' : '<button class="btn sm ghost" data-x="errrev" data-id="' + x.key + '">Agendar revisão</button>') + (x.src === 'm' ? '<button class="btn sm ghost" data-x="errdel" data-id="' + x.key + '">Excluir</button>' : '') + '</div></div>';
+        '<button class="btn sm ghost" data-f="error-card" data-src="'+x.src+'" data-id="'+esc(x.key)+'">Criar card</button>'+(sch[x.key] ? '<span class="muted" style="font-size:12px">Revisão agendada</span>' : '<button class="btn sm ghost" data-x="errrev" data-id="' + x.key + '">Agendar revisão</button>') + (x.src === 'm' ? '<button class="btn sm ghost" data-x="errdel" data-id="' + x.key + '">Excluir</button>' : '') + '</div></div>';
     }).join('') || '<div class="empty">Nenhum erro registrado ainda.</div>') + '</div>';
     return form + pat + list;
   }
@@ -1877,7 +1880,7 @@
 
   function fcBlock() {
     var q = fcQueues('', Date.now()), n = q.N.length + q.L.length + q.R.length;
-    return '<div class="panel w"><div class="row" style="justify-content:space-between;gap:10px"><span><b>Flashcards de hoje</b><br><span class="muted" style="font-size:12.5px">' + (n ? q.N.length + ' novos · ' + (q.L.length + q.R.length) + ' para revisar' : 'Tudo revisado por hoje.') + '</span></span>' + (n ? '<button class="btn sm" data-a="nav" data-p="cards">Estudar agora</button>' : '') + '</div></div>';
+    return '<div class="panel w"><div class="row" style="justify-content:space-between;gap:10px"><span><b>Flashcards de hoje</b><br><span class="muted" style="font-size:12.5px">' + (n ? q.N.length + ' novos · ' + (q.L.length + q.R.length) + ' para revisar' : 'Tudo revisado por hoje.') + '</span></span>' + (n ? '<button class="btn sm" data-f="today">Estudar agora</button>' : '') + '</div></div>';
   }
 
   /* ---------- questões (ENEM via api.enem.dev + meu banco AOCP) e indicadores ---------- */
@@ -2533,8 +2536,8 @@
   function fcDayRec(t) { var f = FC(); return f.rev[t] || (f.rev[t] = { n: 0, ok: 0, nw: 0, rv: 0 }); }
   function inDeck(c, deck) { return !deck || c.deck === deck || c.deck.indexOf(deck + '::') === 0; }
   function fcDecks() {
-    var seen = {};
-    FC().cards.forEach(function (c) { var p = c.deck.split('::'); for (var i = 1; i <= p.length; i++) seen[p.slice(0, i).join('::')] = 1; });
+    var seen = Object.create(null);
+    [...FC().cards,...(FC().decks||[]).map(deck=>({deck}))].forEach(function (c) { var p = c.deck.split('::'); for (var i = 1; i <= p.length; i++) seen[p.slice(0, i).join('::')] = 1; });
     return Object.keys(seen).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
   }
 
@@ -2593,6 +2596,7 @@
     return dueL[0] || q.R[0] || q.N[0] || q.L[0] || null;
   }
   function fcCur(deck, now) {
+    if(!FCS.id && fcUI().current)FCS.id=fcUI().current;
     var c = FCS.id && FC().cards.filter(function (x) { return x.id === FCS.id; })[0];
     if (c && inDeck(c, deck)) {
       var q = fcQueues(deck, now);
@@ -2602,18 +2606,29 @@
   }
   function fcAnswer(r) {
     var u = fcUI(), now = Date.now(), c = fcCur(u.deck, now); if (!c || !FCS.show) return;
+    if(!Number.isInteger(r)||r<1||r>4)return;
     var t = today(), rec = fcDayRec(t);
     FCUNDO = { id: c.id, snap: Object.assign({}, c), rec: Object.assign({}, rec), t: t };
     var wasNew = c.st === 0, wasRev = c.st === 2;
     Object.assign(c, fcSched(c, r, now));
     rec.n++; if (r > 1) rec.ok++; if (wasNew) rec.nw++; if (wasRev) rec.rv++;
-    FCS.show = false; FCS.id = null; save(); render();
+    const previous=u.current;
+    u.answered=(u.answered||0)+1;
+    u.current=fcNext(u.deck,now)?.id||null;
+    save();
+    if(SAVEERR){
+      Object.assign(c,FCUNDO.snap);FC().rev[t]=FCUNDO.rec;
+      u.answered--;u.current=previous;FCUNDO=null;return;
+    }
+    FCS.show=false;FCS.id=u.current;render();
   }
   function fcUndo() {
     if (!FCUNDO) return;
     var c = FC().cards.filter(function (x) { return x.id === FCUNDO.id; })[0];
-    if (c) Object.assign(c, FCUNDO.snap);
+    if(!c)return;
+    Object.assign(c, FCUNDO.snap);
     FC().rev[FCUNDO.t] = FCUNDO.rec;
+    fcUI().answered=Math.max(0,(fcUI().answered||0)-1);fcUI().current=FCUNDO.id;
     FCS.id = FCUNDO.id; FCS.show = false; FCUNDO = null; save(); render();
   }
 
@@ -2683,55 +2698,166 @@
     var t = f.rev[today()] || { n: 0, ok: 0 };
     return { tot: tot, ok: ok, days: days, tn: t.n || 0, tok: t.ok || 0 };
   }
-  function fcCounts(q) { return '<span class="n1' + (q.N.length ? '' : ' z') + '">' + q.N.length + '</span><span class="n2' + (q.L.length ? '' : ' z') + '">' + q.L.length + '</span><span class="n3' + (q.R.length ? '' : ' z') + '">' + q.R.length + '</span>'; }
+  function fcCounts(q) {
+    return ['N','L','R'].map((k,i)=>{
+      const count=q[k].length??q[k],label=['Novos','Aprendendo','Revisar'][i];
+      return '<span class="n'+(i+1)+(count?'':' z')+'" aria-label="'+label+': '+count+'" title="'+label+'">'+count+'</span>';
+    }).join('');
+  }
 
   function fcList(u) {
-    var f = FC(), st = fcStats(), now = Date.now(), act = actMap(), sk = streaks(act);
+    var f = FC(), st = fcStats(), now = Date.now(), sk;
     var all = fcQueues('', now), decks = fcDecks();
+    // Count once per card and ancestor, even for large imported collections.
+    const buckets=new Map(decks.map(d=>[d,{n:0,N:0,R:0,L:0,children:0}]));
+    const daily=f.rev[today()]||{}, end=dayPlus(now,1);
+    const capN=Math.max(0,f.cfg.nw-(daily.nw||0)),capR=Math.max(0,f.cfg.rv-(daily.rv||0));
+    for(const card of f.cards){
+      let path=card.deck;
+      while(path){
+        const bucket=buckets.get(path);
+        bucket.n++;
+        if(card.st===0)bucket.N=Math.min(capN,bucket.N+1);
+        else if(card.st===2){if(card.due<end)bucket.R=Math.min(capR,bucket.R+1);}
+        else if(card.due<=now+FC_AHEAD*60000)bucket.L++;
+        const split=path.lastIndexOf('::');
+        if(split<0)break;
+        path=path.slice(0,split);
+      }
+    }
+    for(const d of decks){
+      let path=d;
+      while(path.includes('::')){
+        path=path.slice(0,path.lastIndexOf('::'));
+        buckets.get(path).children++;
+      }
+    }
+    sk=EstudosAdaptive.streak(Object.keys(f.rev).filter(day=>f.rev[day].n>0),S.plus?.daysOff,today(),P.addDays);
     var tiles = '<div class="tiles" style="margin-top:0"><div class="tile t-pink"><div class="l">Respondidos hoje</div><div class="v">' + st.tn + '</div><span class="s">' + (st.tn ? Math.round(st.tok / st.tn * 100) + '% de acerto' : 'nenhum ainda') + '</span></div>' +
       '<div class="tile t-blue"><div class="l">Total respondidos</div><div class="v">' + st.tot + '</div><span class="s">' + (st.tot ? Math.round(st.ok / st.tot * 100) + '% de acerto' : '—') + '</span></div>' +
       '<div class="tile t-yellow"><div class="l">Cards no total</div><div class="v">' + f.cards.length + '</div><span class="s">' + decks.length + ' baralho' + (decks.length === 1 ? '' : 's') + '</span></div>' +
-      '<div class="tile t-mint"><div class="l">Sequência de estudo</div><div class="v">' + sk.cur + ' ' + (sk.cur === 1 ? 'dia' : 'dias') + '</div><span class="s">recorde ' + sk.best + '</span></div></div>';
-    var bar = '<div class="fcbar"><button class="btn" data-f="new">+ Novo card</button><button class="btn ghost" data-f="imp">Importar .apkg</button>' +
+      '<div class="tile t-mint"><div class="l">Sequência de cards</div><div class="v">' + sk.cur + ' ' + (sk.cur === 1 ? 'dia' : 'dias') + '</div><span class="s">recorde ' + sk.best + '</span></div></div>';
+    var bar = '<div class="fcbar"><button class="btn ghost" data-f="deck">+ Baralho</button><button class="btn ghost" data-f="browse" data-d="">Buscar cards</button><button class="btn" data-f="new">+ Novo card</button><button class="btn ghost" data-f="imp">Importar .apkg</button>' +
       (f.cards.length ? '<button class="btn ghost" data-f="exp" data-d="">Exportar p/ Anki</button>' : '') + '</div>' +
       '<div class="fccfg"><label>Novos por dia<input type="number" min="0" max="999" data-f-cfg="nw" value="' + f.cfg.nw + '"></label><label>Revisões por dia<input type="number" min="0" max="9999" data-f-cfg="rv" value="' + f.cfg.rv + '"></label></div>';
-    if (!f.cards.length) {
+    if (!decks.length) {
       return '<h1>Flashcards</h1>' + tiles + bar + '<div class="panel w"><b>Nenhum card ainda.</b><p class="muted" style="margin:6px 0 0">Crie cards com <b>+ Novo card</b> ou importe um baralho do Anki (arquivo <b>.apkg</b>). Os cards entram como novos e seguem a repetição espaçada: Errei, Difícil, Bom e Fácil.</p></div>';
     }
-    var op = u.op || (u.op = {}), hasKid = {}; decks.forEach(function (d) { var p = d.split('::'); if (p.length > 1) hasKid[p.slice(0, -1).join('::')] = 1; });
-    var rows = decks.filter(function (d) { var p = d.split('::'); for (var i = 1; i < p.length; i++) if (!op[p.slice(0, i).join('::')]) return false; return true; }).map(function (d) {
-      var q = fcQueues(d, now), p = d.split('::'), n = f.cards.filter(function (c) { return inDeck(c, d); }).length, tot = q.N.length + q.L.length + q.R.length;
-      return '<div class="fcdeck" style="margin-left:' + (p.length - 1) * 16 + 'px"><div class="fcdr">' + (hasKid[d] ? '<button class="fct' + (op[d] ? ' on' : '') + '" data-f="tog" data-d="' + esc(d) + '" aria-expanded="' + !!op[d] + '" aria-label="' + (op[d] ? 'Recolher' : 'Mostrar') + ' subbaralhos"></button>' : '<span class="fct0"></span>') + '<div class="fcdn"><b>' + esc(p[p.length - 1]) + '</b><small>' + n + ' card' + (n === 1 ? '' : 's') + (hasKid[d] && !op[d] ? ' · ' + decks.filter(function (x) { return x.indexOf(d + '::') === 0; }).length + ' subbaralhos' : '') + '</small></div></div><div class="fcn">' + fcCounts(q) + '</div>' +
-        '<div class="fcbtns"><button class="btn sm' + (tot ? '' : ' ghost') + '" data-f="study" data-d="' + esc(d) + '">' + (tot ? 'Estudar' : 'Em dia ✓') + '</button><button class="ib" title="Ver cards" data-f="browse" data-d="' + esc(d) + '">' + ico('list') + '</button></div></div>';
+    var op = u.op || (u.op = {}), hasKid = Object.create(null); decks.forEach(function (d) { var p = d.split('::'); if (p.length > 1) hasKid[p.slice(0, -1).join('::')] = 1; });
+    bar+='<input type="search" class="inp" placeholder="Buscar disciplina ou assunto" aria-label="Buscar baralhos" id="fc-find" value="'+esc(u.find||'')+'">';
+    var expanded = new Set(decks.filter(function (d) { var p = d.split('::'); for (var i = 1; i < p.length; i++) if (!op[p.slice(0, i).join('::')]) return false; return true; }));
+    var rows = decks.map(function (d) {
+      const collapsed=!expanded.has(d),hide=u.find?!d.toLocaleLowerCase('pt-BR').includes(u.find):collapsed;
+      const q=buckets.get(d),p=d.split('::'),n=q.n,tot=q.N+q.L+q.R;
+      return '<div class="fcdeck" data-deck-path="'+esc(d)+'" data-collapsed="'+collapsed+'" '+(hide?'hidden':'')+' style="margin-left:' + Math.min(3,p.length - 1) * 12 + 'px"><div class="fcdr">' + (hasKid[d] ? '<button class="fct' + (op[d] ? ' on' : '') + '" data-f="tog" data-d="' + esc(d) + '" aria-expanded="' + !!op[d] + '" aria-label="' + (op[d] ? 'Recolher' : 'Mostrar') + ' subbaralhos"></button>' : '<span class="fct0"></span>') + '<div class="fcdn"><b>' + esc(p[p.length - 1]) + '</b><small>' + n + ' card' + (n === 1 ? '' : 's') + (hasKid[d] && !op[d] ? ' · ' + q.children + ' subbaralhos' : '') + '</small></div></div><div class="fcn">' + fcCounts(q) + '</div>' +
+        '<div class="fcbtns"><button class="btn sm' + (tot ? '' : ' ghost') + '" data-f="study" data-d="' + esc(d) + '">' + (tot ? 'Estudar' : 'Em dia ✓') + '</button><button class="ib" data-f="new" data-d="'+esc(d)+'" aria-label="Novo card" title="Novo card">+</button><button class="ib" data-f="deck" data-d="'+esc(d)+'" title="Editar ou mover baralho" aria-label="Editar ou mover baralho">'+ico('edit')+'</button><button class="ib" title="Ver cards" data-f="browse" data-d="' + esc(d) + '">' + ico('list') + '</button></div></div>';
     }).join('');
     return '<h1>Flashcards</h1>' + tiles + bar +
       (Object.keys(hasKid).length ? '<div class="fcctl"><button class="btn sm ghost" data-f="expall">Expandir tudo</button><button class="btn sm ghost" data-f="colall">Recolher tudo</button></div>' : '') +
-      '<div class="fchead"><span>Baralhos</span><span class="fcn"><span>Novos</span><span>Aprender</span><span>Revisar</span></span></div>' +
+      '<div class="fchead"><span>Baralhos</span><span class="fcn"><span>Novos</span><span>Aprendendo</span><span>Revisar</span></span></div>' +
       (decks.length > 1 ? '<div class="fcdeck"><div class="fcdn"><b>Todos os baralhos</b></div><div class="fcn">' + fcCounts(all) + '</div><div class="fcbtns"><button class="btn sm' + (all.N.length + all.L.length + all.R.length ? '' : ' ghost') + '" data-f="study" data-d="">Estudar</button></div></div>' : '') + rows;
   }
 
   function fcStudy(u) {
-    var now = Date.now(), q = fcQueues(u.deck, now), c = fcCur(u.deck, now), name = u.deck ? u.deck.split('::').join(' › ') : 'Todos os baralhos';
-    var k = c ? (c.st === 0 ? 'n1' : (c.st === 2 ? 'n3' : 'n2')) : '';
-    var cnt = '<div class="fcn" style="min-width:0">' + ['n1:N', 'n2:L', 'n3:R'].map(function (s) { var a = s.split(':'); return '<span class="' + a[0] + (a[0] === k ? ' cur' : '') + (q[a[1]].length ? '' : ' z') + '">' + q[a[1]].length + '</span>'; }).join('') + '</div>';
-    var head = '<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:4px"><button class="btn sm ghost" data-f="home">← Baralhos</button><b class="disp" style="font-size:15px;text-align:center;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(name) + '</b>' + cnt + '</div>';
-    if (!c) {
-      var st = fcStats();
-      return head + '<div class="fcface"><div style="font-size:40px">🎉</div><b class="disp" style="font-size:22px;margin:6px 0">Tudo em dia por hoje!</b><span class="muted" style="font-size:14px">' + st.tn + ' card' + (st.tn === 1 ? '' : 's') + ' respondido' + (st.tn === 1 ? '' : 's') + ' hoje' + (st.tn ? ' · ' + Math.round(st.tok / st.tn * 100) + '% de acerto' : '') + '</span></div>' +
-        '<div class="row" style="justify-content:center"><button class="btn" data-f="home">Voltar aos baralhos</button>' + (FCUNDO ? '<button class="btn ghost" data-f="undo">Desfazer última</button>' : '') + '</div>';
+    const now=Date.now(), q=fcQueues(u.deck,now), c=fcCur(u.deck,now);
+    const name=u.deck?u.deck.split('::').join(' › '):'Todos os baralhos';
+    const controls='<button class="btn sm ghost" data-f="home" aria-label="Voltar aos baralhos" title="Voltar aos baralhos (Esc)">← <span>Baralhos</span></button>';
+    const undo='<button class="btn sm ghost" data-f="undo" title="Desfazer (Z)" '+(FCUNDO?'':'disabled')+'>↶ Desfazer</button>';
+    const remaining=q.N.length+q.L.length+q.R.length;
+    const done=u.answered||0;
+    const top='<header>'+controls+'<b title="'+esc(name)+'">'+esc(name)+'</b><div class="fcn">'+fcCounts(q)+'</div></header>'+
+      '<progress aria-label="Respostas na sessão" value="'+done+'" max="'+Math.max(1,remaining+done)+'"></progress>';
+    if(!c)return '<section class="fc-flight">'+top+'<div class="fcface"><div class="fc-copy"><b>Fila concluída</b><p class="muted">Você respondeu '+done+' nesta sessão. Não há mais cards disponíveis com os limites atuais.</p></div></div><footer><button class="btn fcshow" data-f="home">Voltar aos baralhos</button>'+undo+'</footer></section>';
+    const face='<div class="fcface'+(FCS.show?' fc-revealed':'')+'" tabindex="0" aria-label="'+(FCS.show?'Resposta':'Pergunta')+'"><div class="fc-copy">'+fcFace(c,FCS.show)+'</div></div>';
+    const rating='<div class="fcrate">'+['Errei','Difícil','Bom','Fácil'].map((label,i)=>
+      '<button class="r'+(i+1)+'" data-f="ans" data-r="'+(i+1)+'" aria-keyshortcuts="'+(i+1)+'">'+label+'<small>'+fcLabel(c,i+1,now)+'</small></button>').join('')+'</div>';
+    const primary=FCS.show?rating:'<button class="btn fcshow" data-f="show" aria-keyshortcuts="Space">Mostrar resposta</button>';
+    return '<section class="fc-flight">'+top+face+'<footer>'+primary+'<div class="fc-tools">'+undo+
+      '<span>Espaço · revelar &nbsp; 1–4 · avaliar &nbsp; Esc · sair</span><button class="btn sm ghost" data-f="edit" data-id="'+esc(c.id)+'" title="Editar (E)">Editar</button></div></footer></section>';
+  }
+
+  function fcArrange(){
+    const face=document.querySelector('#page .fc-flight .fcface');
+    if(!face)return;
+    const copy=face.querySelector('.fc-copy'), images=Array.from(copy.querySelectorAll('img'));
+    if(!images.length)return;
+    const media=document.createElement('div');
+    media.className='fc-media';
+    for(const img of images){
+      const button=document.createElement('button');
+      button.type='button';button.dataset.f='zoom';
+      button.setAttribute('aria-label','Ampliar imagem'+(img.alt?' · '+img.alt:''));
+      img.removeAttribute('style');img.removeAttribute('width');img.removeAttribute('height');
+      button.append(img);media.append(button);
     }
-    var tools = '<div class="row" style="justify-content:center;margin-top:12px">' + (FCUNDO ? '<button class="btn sm ghost" data-f="undo">↶ Desfazer</button>' : '') + '<button class="btn sm ghost" data-f="edit" data-id="' + c.id + '">Editar card</button></div>';
-    if (!FCS.show) return head + '<div class="fcface" data-f="show">' + fcFace(c, false) + '</div><button class="btn fcshow" data-f="show">Mostrar resposta</button>' + tools + '<div class="fchint">Atalhos: espaço = mostrar · 1 a 4 = responder · Z = desfazer</div>';
-    var names = ['Errei', 'Difícil', 'Bom', 'Fácil'];
-    return head + '<div class="fcface">' + fcFace(c, true) + '</div><div class="fcrate">' + names.map(function (n, i) { return '<button class="r' + (i + 1) + '" data-f="ans" data-r="' + (i + 1) + '">' + n + '<small>' + fcLabel(c, i + 1, now) + '</small></button>'; }).join('') + '</div>' + tools + '<div class="fchint">Atalhos: espaço = mostrar · 1 a 4 = responder · Z = desfazer</div>';
+    if(copy.textContent.trim()||copy.querySelector('audio,video,button'))face.classList.add('fc-split');
+    else copy.hidden=true;
+    face.append(media);
+  }
+
+  function fcZoom(img){
+    if(!img?.src)return;
+    const dialog=document.createElement('dialog');
+    dialog.className='fc-zoom';dialog.setAttribute('aria-label','Imagem ampliada');
+    const photo=new Image();photo.src=img.src;photo.alt=img.alt;
+    const close=document.createElement('button');close.className='btn';close.textContent='Fechar ×';
+    dialog.append(photo,close);document.body.append(dialog);
+    dialog.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.showModal();
+  }
+
+  function fcInsights(){
+    const st=fcStats(), rev=FC().rev;
+    const streak=EstudosAdaptive.streak(Object.keys(rev).filter(day=>rev[day].n>0),S.plus?.daysOff,today(),P.addDays);
+    const stat=(v,label)=>'<div><strong>'+v+'</strong><small>'+label+'</small></div>';
+    return '<section class="panel w fc-insights"><h3>Flashcards</h3><div>'+
+      stat(st.tn,'Respostas hoje')+stat(st.tot,'Revisões totais')+stat(st.tot?Math.round(100*st.ok/st.tot)+'%':'—','Acertos')+
+      stat(streak.cur,streak.cur===1?'Dia seguido':'Dias seguidos')+'</div></section>';
+  }
+
+  function fcOptions(){
+    const choices=new Set(fcDecks());
+    for(const t of S.topics)if(t.title&&t.subj)choices.add(subjName(t.subj)+'::'+t.title);
+    return Array.from(choices).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  }
+
+  function fcDeckForm(from='',cardId=''){
+    const card=cardId&&FC().cards.find(c=>c.id===cardId);
+    const title=card?'Mover card':from?'Editar ou mover baralho':'Novo baralho';
+    openModal('<h3>'+title+'</h3><label class="f" for="deck-path">Disciplina e assunto</label>'+
+      '<input class="inp" id="deck-path" list="deck-suggestions" placeholder="Biologia::Digestão" value="'+esc(card?card.deck:from)+'">'+
+      '<datalist id="deck-suggestions">'+fcOptions().map(d=>'<option value="'+esc(d)+'">').join('')+'</datalist>'+
+      '<p class="muted">Escolha um assunto do cronograma ou use Disciplina::Assunto.'+(from?' Os sub-baralhos acompanham a mudança.':'')+'</p>'+
+      '<div class="err" role="alert" id="deck-msg"></div><div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn" id="deck-apply">Salvar</button></div>');
+    const field=$('#deck-path');field.focus();
+    $('#deck-apply').onclick=()=>{
+      const dest=field.value.trim().replace(/\s*::\s*/g,'::'), f=FC(), msg=$('#deck-msg');
+      const names=fcDecks(), within=d=>d===from||d.startsWith(from+'::');
+      if(dest.split('::').some(n=>!n||['__proto__','constructor','prototype'].includes(n))){msg.textContent='Confira o nome do baralho e do assunto.';return;}
+      if(!card&&dest!==from&&(names.includes(dest)||(from&&within(dest)))){msg.textContent='Escolha outro destino fora do próprio baralho e sem nome repetido.';return;}
+      const move=d=>from&&within(d)?dest+d.slice(from.length):d;
+      const previous=f.decks||[], moved=[];
+      if(card){moved.push([card,card.deck]);card.deck=dest;}
+      else{
+        f.decks=Array.from(new Set([...previous.map(move),dest]));
+        for(const c of f.cards)if(from&&within(c.deck)){moved.push([c,c.deck]);c.deck=move(c.deck);}
+      }
+      save();
+      if(SAVEERR){f.decks=previous;for(const [c,d] of moved)c.deck=d;return;}
+      if(!card){
+        const u=fcUI();u.find='';u.op=u.op||{};
+        const parts=dest.split('::');
+        for(let i=1;i<parts.length;i++)u.op[parts.slice(0,i).join('::')]=1;
+      }
+      closeModal();render();
+    };
   }
 
   function fcBrowse(u) {
     var f = FC(), qs = (u.q || '').toLowerCase(), t0 = dayStartMs(Date.now());
-    var list = f.cards.filter(function (c) { return inDeck(c, u.deck) && (!qs || fcPlain(c.f + ' ' + c.b).toLowerCase().indexOf(qs) >= 0); }).sort(function (a, b) { return a.o - b.o; });
+    var list = f.cards.filter(function (c) { return inDeck(c, u.deck) && (!qs || fcPlain(c.f + ' ' + c.b+' '+c.deck+' '+(c.tags||'')).toLowerCase().indexOf(qs) >= 0); }).sort(function (a, b) { return a.o - b.o; });
     var rows = list.slice(0, u.lim).map(function (c) {
       var s = c.st === 0 ? 'Novo' : (c.st === 2 ? (c.due <= t0 + 86399999 ? 'Vence hoje' : 'Revisão em ' + Math.round((c.due - t0) / 864e5) + ' d') : 'Aprendendo');
-      return '<div class="fcrow"><span class="tx">' + esc(fcPlain(c.f) || '(vazio)') + '</span><span class="st">' + s + '</span><button class="ib" title="Editar" data-f="edit" data-id="' + c.id + '">' + ico('edit') + '</button><button class="ib" title="Excluir" data-f="del" data-id="' + c.id + '">' + ico('trash') + '</button></div>';
+      return '<div class="fcrow"><span class="tx">' + esc(fcPlain(c.f) || '(vazio)') + '</span><span class="st">' + s + '</span><button class="ib" title="Mover card" aria-label="Mover card" data-f="move" data-id="' + esc(c.id) + '">↗</button><button class="ib" title="Editar" data-f="edit" data-id="' + c.id + '">' + ico('edit') + '</button><button class="ib" title="Excluir" data-f="del" data-id="' + c.id + '">' + ico('trash') + '</button></div>';
     }).join('') || '<div class="empty">Nenhum card encontrado.</div>';
     return '<div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm ghost" data-f="home">← Baralhos</button><b class="disp">' + esc(u.deck ? u.deck.split('::').join(' › ') : 'Todos') + '</b><span class="muted">' + list.length + ' cards</span></div>' +
       '<div class="fcbar"><input class="inp" id="fc-q" placeholder="Buscar nos cards…" value="' + esc(u.q || '') + '" style="flex:1;min-width:160px"><button class="btn sm" data-f="new" data-d="' + esc(u.deck) + '">+ Card</button><button class="btn sm ghost" data-f="exp" data-d="' + esc(u.deck) + '">Exportar</button>' + (u.deck ? '<button class="btn sm danger" data-f="delDeck" data-d="' + esc(u.deck) + '">Excluir baralho</button>' : '') + '</div>' +
@@ -2741,7 +2867,7 @@
   /* ---------- formulário e ações ---------- */
   function fcForm(id, deck) {
     var c = id ? FC().cards.filter(function (x) { return x.id === id; })[0] : null;
-    var dl = fcDecks().concat(P.SUBJECTS.filter(function (s) { return s.k !== 'SIM'; }).map(function (s) { return s.name; })).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    var dl = fcOptions().concat(P.SUBJECTS.filter(function (s) { return s.k !== 'SIM'; }).map(function (s) { return s.name; })).filter(function (x, i, a) { return a.indexOf(x) === i; });
     openModal('<h3>' + (c ? 'Editar card' : 'Novo card') + '</h3><div class="mgrid">' +
       '<div class="full"><label class="f">Baralho</label><input class="inp" id="fc-d" list="fc-dl" value="' + esc(c ? c.deck : (deck || (fcUI().deck) || '')) + '" placeholder="Ex.: Português"><datalist id="fc-dl">' + dl.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
       '<div class="full"><label class="f">Frente</label><textarea class="inp" id="fc-f" rows="3">' + esc(c ? c.f : '') + '</textarea></div>' +
@@ -2768,7 +2894,7 @@
       var ns = {}; fr.replace(CLZ, function (m, n) { ns[n] = 1; return m; });
       Object.keys(ns).sort(function (a, b) { return a - b; }).forEach(function (n) { f.cards.push(fcNewCard(d, fr, bk, tg, { cz: true, ord: +n - 1 })); });
     } else f.cards.push(fcNewCard(d, fr, bk, tg));
-    closeModal(); save(); render();
+    FCUNDO=null;closeModal(); save(); render();
   }
   function fcExport(deck) {
     var f = FC(), seen = {}, out = ['#separator:tab', '#html:true', '#notetype column:3', '#deck column:4', '#tags column:5'];
@@ -2898,11 +3024,24 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-f]'); if (!b) return;
     var k = b.dataset.f, id = b.dataset.id, u = fcUI(), f = FC();
-    if (k === 'home') { u.view = 'list'; u.q = ''; FCS.id = null; FCS.show = false; }
+    if(b.closest('.fc-copy')){if(k!=='snd')return;}
+    if(k==='zoom'){fcZoom(b.querySelector('img'));return;}
+    if(k==='deck'){fcDeckForm(b.dataset.d);return;}
+    if(k==='move'){fcDeckForm('',id);return;}
+    if(k==='error-card'){
+      const row=errItems().find(x=>String(x.key)===id&&x.src===b.dataset.src);
+      if(!row)return;
+      fcForm(null,subjName(row.subj)+'::'+(row.topic||'Caderno de erros'));
+      $('#fc-f').value=row.note||row.topic||'';
+      $('#fc-t').value='caderno-de-erros';
+      return;
+    }
+    if(k==='today'){S.ui.page='cards'; k='study';}
+    if (k === 'home') { u.current=null;u.deck=''; u.view = 'list'; u.q = ''; FCS.id = null; FCS.show = false; }
     else if (k === 'tog') { var o_ = u.op || (u.op = {}); if (o_[b.dataset.d]) delete o_[b.dataset.d]; else o_[b.dataset.d] = 1; }
     else if (k === 'expall') { var ds_ = fcDecks(); u.op = {}; ds_.forEach(function (d) { if (ds_.some(function (x) { return x.indexOf(d + '::') === 0; })) u.op[d] = 1; }); }
     else if (k === 'colall') { u.op = {}; }
-    else if (k === 'study') { u.view = 'study'; u.deck = b.dataset.d || ''; FCS.id = null; FCS.show = false; FCUNDO = null; }
+    else if (k === 'study') { u.view = 'study'; u.deck = b.dataset.d || ''; u.current=fcNext(u.deck,Date.now())?.id||null; u.answered=0; FCS.id = null; FCS.show = false; FCUNDO = null; }
     else if (k === 'browse') { u.view = 'browse'; u.deck = b.dataset.d || ''; u.q = ''; u.lim = 50; }
     else if (k === 'more') u.lim += 50;
     else if (k === 'show') FCS.show = true;
@@ -2914,7 +3053,7 @@
     else if (k === 'del') { var c = f.cards.filter(function (x) { return x.id === id; })[0]; if (!c) return; openModal('<h3>Excluir card?</h3><p>' + esc(fcPlain(c.f).slice(0, 120)) + '</p><div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn danger" data-f="delGo" data-id="' + id + '">Excluir</button></div>'); return; }
     else if (k === 'delGo') { f.cards = f.cards.filter(function (x) { return x.id !== id; }); if (FCS.id === id) FCS.id = null; closeModal(); }
     else if (k === 'delDeck') { var dn = b.dataset.d, n = f.cards.filter(function (x) { return inDeck(x, dn); }).length; openModal('<h3>Excluir baralho?</h3><p>Remover <b>' + esc(dn) + '</b> e seus ' + n + ' cards (inclui subbaralhos)? O histórico de dias estudados é mantido.</p><div class="mact"><button class="btn ghost" data-a="closeModal">Cancelar</button><button class="btn danger" data-f="delDeckGo" data-d="' + esc(dn) + '">Excluir</button></div>'); return; }
-    else if (k === 'delDeckGo') { var dd = b.dataset.d; f.cards = f.cards.filter(function (x) { return !inDeck(x, dd); }); u.view = 'list'; closeModal(); }
+    else if (k === 'delDeckGo') { var dd = b.dataset.d; if(!dd)return; f.decks=(f.decks||[]).filter(d=>d!==dd&&!d.startsWith(dd+'::')); f.cards = f.cards.filter(function (x) { return !inDeck(x, dd); }); u.view = 'list'; closeModal(); }
     else if (k === 'exp') { fcExport(b.dataset.d || ''); return; }
     else if (k === 'imp') {
       var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.apkg,.colpkg,.zip';
@@ -2930,19 +3069,32 @@
   });
   document.addEventListener('change', function (e) {
     var t = e.target, k = t.dataset && t.dataset.fCfg; if (!k) return;
-    FC().cfg[k] = Math.max(0, parseInt(t.value, 10) || 0); save(); render();
+    if(!['nw','rv'].includes(k))return;
+    FC().cfg[k] = Math.min(Number(t.max), Math.max(0, parseInt(t.value, 10) || 0)); save(); render();
   });
   document.addEventListener('input', function (e) {
+    if(e.target.id==='fc-find'){
+      const needle=e.target.value.toLocaleLowerCase('pt-BR').trim(),u=fcUI();
+      u.find=needle;
+      for(const row of document.querySelectorAll('[data-deck-path]')){
+        row.hidden=needle?!row.dataset.deckPath.toLocaleLowerCase('pt-BR').includes(needle):row.dataset.collapsed==='true';
+      }
+      return;
+    }
     if (e.target.id !== 'fc-q') return;
     var u = fcUI(), pos = e.target.selectionStart; u.q = e.target.value; u.lim = 50; render();
     var i = $('#fc-q'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} }
   });
   document.addEventListener('keydown', function (e) {
+    if(e.repeat||e.defaultPrevented||document.querySelector('dialog[open]'))return;
     if (!S || S.ui.page !== 'cards' || fcUI().view !== 'study' || $('#modal').classList.contains('open')) return;
     var tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if(e.key==='Escape'){e.preventDefault();document.querySelector('.fc-flight [data-f=home]')?.click();return;}
+    if(e.key.toLowerCase()==='e'&&FCS.id){e.preventDefault();fcForm(FCS.id);return;}
+    if(e.key==='Enter'&&e.target.closest?.('button'))return;
     if ((e.key === ' ' || e.key === 'Enter') && !FCS.show) { e.preventDefault(); FCS.show = true; render(); }
     else if (/^[1-4]$/.test(e.key) && FCS.show) { e.preventDefault(); fcAnswer(+e.key); }
-    else if ((e.key === ' ' || e.key === 'Enter') && FCS.show) { e.preventDefault(); fcAnswer(3); }
+    else if (e.key === ' ' && FCS.show) e.preventDefault();
     else if (e.key === 'z' || e.key === 'Z') fcUndo();
   });
 
@@ -3051,7 +3203,7 @@
   }
   function pagePerf() {
     var T = TABS(); if (T.ind !== 'stats' && T.ind !== 'sim' && T.ind !== 'red') T.ind = 'painel';
-    return '<h1>Análise</h1>' + (T.ind==='painel'?diagnostics():'') + segHTML('ind', [['painel', 'Visão geral'], ['stats', 'Números'], ['sim', 'Simulados'], ['red', 'Redações']]) + (T.ind === 'sim' ? pageSimAnalysis() : (T.ind === 'red' ? pageRedAnalysis() : stripH1(T.ind === 'stats' ? pageStats() : pageInd())));
+    return '<h1>Análise</h1>' + (T.ind==='painel'?fcInsights()+diagnostics():'') + segHTML('ind', [['painel', 'Visão geral'], ['stats', 'Números'], ['sim', 'Simulados'], ['red', 'Redações']]) + (T.ind === 'sim' ? pageSimAnalysis() : (T.ind === 'red' ? pageRedAnalysis() : stripH1(T.ind === 'stats' ? pageStats() : pageInd())));
   }
   function pageFocus() {
     var T = TABS(); if (S.ui.editLog) T.timer = 'reg'; if (['reg','dia','sess','conq','colecao'].indexOf(T.timer) < 0) T.timer = 'cron';
@@ -4046,7 +4198,7 @@ var ONAV={};PAGES.forEach(function(p){ONAV[p[0]]='air-'+p[0]});
     var notes = [];
     var rv = REV().filter(function (r) { return r.status === 'open'; }).length;
     if (rv) notes.push(['mat', 'layers', rv + (rv === 1 ? ' revisão aberta' : ' revisões abertas'), 'Unidades frágeis']);
-    var q = fcQueues('', now), due = q.L.filter(function (c) { return c.due <= now; }).length + q.R.length + q.N.length;
+    var q = fcQueues('', now), due = q.L.length + q.R.length + q.N.length;
     if (due) notes.push(['cards', 'gallery-horizontal-end', due + (due === 1 ? ' flashcard na fila' : ' flashcards na fila'), 'Revisar hoje']);
     if (day.length - done > 0) notes.push(['plan', 'calendar-days', (day.length - done) + (day.length - done === 1 ? ' tópico para hoje' : ' tópicos para hoje'), 'No planejamento']);
     var late = S.cards.filter(function (c) { return !c.event && c.date < t && c.status !== 'done'; }).length;

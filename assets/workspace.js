@@ -20,5 +20,7 @@ if (typeof document !== 'undefined' && document.currentScript) {
   flight.src=new URL('flight.js',base).href;
   cabin.rel='stylesheet';
   cabin.href=new URL('flight.css',base).href;
-  document.head.append(style,analysis,cabin,flight);
+  document.head.append(style,analysis,cabin);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>document.head.append(flight),{once:true});
+  else document.head.append(flight);
 }
